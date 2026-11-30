@@ -44,6 +44,18 @@ docker compose up -d --build
 
 ---
 
+## Screenshots
+
+| Storefront (Desktop) | Product Detail & Variants |
+| :---: | :---: |
+| <img src="docs/assets/screenshots/storefront.png" alt="CURATED Desktop Storefront" width="480" /> | <img src="docs/assets/screenshots/product-detail.png" alt="Product Detail with Color and Size Variants" width="480" /> |
+
+| Admin Dashboard (`/admin`) | Mobile Storefront (`375x812`) |
+| :---: | :---: |
+| <img src="docs/assets/screenshots/admin-dashboard.png" alt="Admin Dashboard" width="480" /> | <img src="docs/assets/screenshots/mobile-storefront.png" alt="Mobile Responsive Storefront" width="220" /> |
+
+---
+
 ## Key Features
 
 - **Zero-setup auth & RBAC** — ASP.NET Core Identity, JWT + 64-byte Refresh Token rotation in `HttpOnly` cookies, and `Admin` / `Customer` role enforcement.
