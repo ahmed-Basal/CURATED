@@ -1,5 +1,9 @@
 <p align="center">
-  <img src="docs/assets/curated-logo.svg" alt="CURATED Luxury E-Commerce" width="640" height="180" />
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/curated-logo-static.png" />
+    <source srcset="docs/assets/curated-logo-animated.gif" type="image/gif" />
+    <img src="docs/assets/curated-logo-static.png" alt="CURATED Luxury E-Commerce" width="640" height="180" />
+  </picture>
 </p>
 
 # CURATED
