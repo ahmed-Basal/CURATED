@@ -1,6 +1,31 @@
 @api_HostAddress = http://localhost:5239
 
-GET {{api_HostAddress}}/weatherforecast/
+### Health & Docs
+GET {{api_HostAddress}}/health
 Accept: application/json
 
 ###
+GET {{api_HostAddress}}/swagger/v1/swagger.json
+Accept: application/json
+
+### Catalog
+GET {{api_HostAddress}}/api/v1/categories
+Accept: application/json
+
+###
+GET {{api_HostAddress}}/api/v1/products?pageNumber=1&pageSize=10
+Accept: application/json
+
+### Emails + SSE (open /api/v1/emails/stream in browser or curl -N first)
+POST {{api_HostAddress}}/api/v1/emails/send
+Content-Type: application/json
+
+{
+  "to": "test@example.com",
+  "subject": "Hello from Hangfire + SSE",
+  "htmlBody": "<p>Email delivered via Hangfire background job!</p>"
+}
+
+###
+GET {{api_HostAddress}}/api/v1/emails/stream?email=test@example.com
+Accept: text/event-stream

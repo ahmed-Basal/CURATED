@@ -1,178 +1,125 @@
-# 🛍️ Shopping E-Commerce Web API
+# 🛍️ CURATED — Full-Stack Luxury E-Commerce Platform
 
 ![.NET](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet&logoColor=white)
-![C#](https://img.shields.io/badge/C%23-13.0-239120?logo=c-sharp&logoColor=white)
-![ASP.NET Core](https://img.shields.io/badge/ASP.NET%20Core-Web%20API-512BD4?logo=dotnet)
-![Entity Framework Core](https://img.shields.io/badge/EF%20Core-10.0-512BD4?logo=nuget)
-![SQL Server](https://img.shields.io/badge/SQL%20Server-Database-CC292B?logo=microsoft-sql-server&logoColor=white)
-![Redis](https://img.shields.io/badge/Redis-Distributed%20Cache-DC382D?logo=redis&logoColor=white)
-![JWT & Refresh Token](https://img.shields.io/badge/Auth-JWT%20%2B%20Refresh%20Token-black?logo=jsonwebtokens)
-![Swagger](https://img.shields.io/badge/API%20Docs-Swagger%20%2F%20Stoplight-85EA2D?logo=swagger&logoColor=black)
+![Next.js](https://img.shields.io/badge/Next.js-15-000000?logo=nextdotjs&logoColor=white)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?logo=typescript&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)
+![Redis](https://img.shields.io/badge/Redis-7-DC382D?logo=redis&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
+![Playwright](https://img.shields.io/badge/Playwright-E2E%20Verified-2EAD33?logo=playwright&logoColor=white)
 
-A high-performance, scalable, and modular **E-Commerce RESTful Web API** built with **ASP.NET Core (.NET 10)** following Clean Architecture principles, Repository & Unit of Work design patterns, Redis distributed caching, SQL Server persistence, and secure JWT + Refresh Token authentication with Token Rotation.
+A full-stack, luxury fashion e-commerce platform (**CURATED**) built with an **ASP.NET Core (.NET 10) Vertical Slice Architecture API** and a **Next.js 15 App Router** frontend — containerized with **Docker Compose**, backed by **PostgreSQL** & **Redis**, featuring **SignalR** live concierge chat, **Hangfire** background jobs, **Server-Sent Events (SSE)** email notifications, **Stripe** payment intents, **RBAC** (`Admin` / `Customer`), and a **Playwright** end-to-end test suite.
 
 ---
 
 ## 🌟 Key Features
 
-- **🔐 Advanced Authentication & User Identity:**
-  - **ASP.NET Core Identity** integration for user registration, email verification, password reset, and password changing.
-  - **JWT (JSON Web Token) Access Tokens** for fast, stateless API authorization.
-  - **Secure Refresh Tokens with Token Rotation:**
-    - Cryptographically generated 64-byte random tokens with a 7-day sliding expiration.
-    - Stored in the database and tied to user sessions.
-    - Automatic revocation upon reuse (Token Rotation) to prevent replay and theft attacks.
-  - **Dual-Channel Delivery:** Returns tokens in JSON responses (for SPA state / mobile apps) and simultaneously sets them in secure **HttpOnly Cookies** (`authToken` & `refreshToken`).
-  - **Revocation & Logout:** Dedicated endpoint to revoke refresh tokens and clear cookies immediately upon logout.
+### Storefront & Customer Experience (`web/`)
+- **Gallery-Minimal Storefront:** Editorial hero, category filtering, live search, sorting (`name`, `priceasc`, `pricedesc`), and pagination.
+- **Product Detail & Variants:** Multi-photo gallery, color swatches & size selection, stock status, coupon code copy, wishlist toggle, and customer reviews.
+- **Redis Shopping Bag Drawer:** Persistent cart with real-time quantity updates, item removal, and subtotal calculation.
+- **Checkout & Order Tracking:** Shipping address management, delivery method selection, coupon validation, optional Stripe PaymentIntent initialization, and order history (`/orders`, `/orders/[id]`).
+- **Real-Time Client Concierge & Notifications:**
+  - **SignalR Live Chat Widget** (`ATELIER CONCIERGE`) for direct customer-to-admin messaging.
+  - **Live Email Notification Bell** powered by **SSE** (`/api/v1/emails/stream`).
+- **Responsive Design:** Verified desktop (`1280x800`) and mobile (`375x812`) layouts with mobile navigation.
 
-- **🛡️ Security & Middleware Protection:**
-  - **In-Memory Rate Limiting:** Custom IP-based rate limiter (80 requests per 30-second window) protecting the API against brute-force, scraping, and DDoS attacks.
-  - **Hardened Security Headers:** Content Security Policy (CSP), `X-Content-Type-Options`, `X-Frame-Options`, and `Referrer-Policy`.
-  - **Global Exception Middleware:** Centralized error interception returning standardized JSON error schemas (`ApiExceptions`).
-  - **Dynamic CORS:** Pre-configured for local frontend dev servers (Vite, React, Next.js) supporting cross-origin credentials and cookies.
+### Admin Dashboard (`/admin`)
+- **Products & Categories Management:** Create, edit, and delete products (with multi-image upload, variants, and coupons) and categories.
+- **Users & Role Management:** Search registered users and manage `Admin` / `Customer` roles.
+- **Admin Live Chat:** View client conversations and reply in real time via SignalR.
+- **Email SSE Stream:** Queue emails via Hangfire and monitor live delivery events.
 
-- **📦 Product & Category Catalog:**
-  - Product catalog with pagination, filtering, search, and category mapping.
-  - Multi-image uploading and management for product media stored in `wwwroot`.
-  - Reviews and nested comment system for products.
-
-- **🛒 High-Performance Basket (Redis Cache):**
-  - High-speed distributed customer cart powered by **StackExchange.Redis**.
-  - Real-time cart creation, quantity updates, item removal, and auto-TTL expiration.
-
-- **💳 Checkout & Payment Integration:**
-  - Delivery method selection and order checkout processing.
-  - **Stripe** payment processing integration.
-
-- **📖 Interactive API Documentation:**
-  - Interactive **Swagger UI** for testing endpoints in the browser.
-  - Modern **Stoplight Elements** interface available at `/docs`.
+### Backend Architecture (`api/`)
+- **Vertical Slice Architecture:** Modular feature folders (`Account`, `Basket`, `Categories`, `Chat`, `Checkout`, `Comments`, `Emails`, `Favorites`, `Orders`, `Products`, `Shared`).
+- **Authentication & Security:**
+  - **ASP.NET Core Identity** with email confirmation, password reset, and seeded `Admin` & `Customer` roles (`RoleSeeder`).
+  - **JWT + Refresh Token Rotation:** 64-byte refresh tokens with reuse detection and secure `HttpOnly` cookies.
+  - **Rate Limiting & Security Headers:** Fixed-window global and `auth` rate limiters, CSP/security headers, and global exception handling.
+- **Database & Caching:** **PostgreSQL 17** (EF Core + Npgsql) and **Redis 7** (`StackExchange.Redis`).
 
 ---
 
-## 🏗️ Architecture & Project Structure
+## 🏗️ Project Structure
 
-The solution follows Clean Architecture and Separation of Concerns:
-
-```
+```text
 shopping-asp-main-main/
-├── api/                   # Presentation Layer (Controllers, Middlewares, DTO Mappings, Program.cs)
-│   ├── Controllers/       # RESTful API Controllers (Account, Product, Basket, Checkout, etc.)
-│   ├── middleware/        # Rate Limiting, Security Headers & Global Exception Handling
-│   ├── mapping/           # AutoMapper Profiles & DTO Transformations
-│   ├── halper/            # Response Wrappers, Pagination & Error Models
-│   └── wwwroot/           # Static Product Photos & Assets
+├── api/                          # ASP.NET Core (.NET 10) Vertical Slice API
+│   ├── Account/                  # Auth, Identity, JWT, Refresh Tokens, Roles, Address
+│   ├── Basket/                   # Redis-backed Shopping Bag
+│   ├── Categories/               # Category CRUD
+│   ├── Chat/                     # SignalR Hub & Conversation Endpoints
+│   ├── Checkout/                 # Delivery Methods, Coupons & Stripe PaymentIntent
+│   ├── Comments/                 # Product Reviews
+│   ├── Emails/                   # MailKit + Hangfire + SSE Stream
+│   ├── Favorites/                # Wishlist Endpoints
+│   ├── Orders/                   # Order Creation & Tracking
+│   ├── Products/                 # Catalog, Search, Pagination & Image Storage
+│   ├── Shared/                   # DbContext, Middleware, Helpers
+│   ├── Program.cs
+│   └── Dockerfile
 │
-├── core/                  # Domain Layer (Entities, DTOs, Business Interfaces)
-│   ├── Entities/          # AppUser, RefreshToken, Product, Category, Basket, Address, Comment
-│   ├── interfaces/        # Repository Contracts & Unit of Work Interface
-│   ├── Services/          # Service Contracts (IAccountService, ITokenGenerate, IEmailServices, etc.)
-│   └── Dto/               # Request & Response Data Transfer Objects (AuthResponseDto, etc.)
+├── web/                          # Next.js 15 + React 19 + Tailwind CSS 4 Frontend
+│   ├── src/
+│   │   ├── app/                  # App Router Pages & API Proxy (/api/v1/[...path])
+│   │   ├── admin/                # Admin Dashboard (/admin)
+│   │   ├── account/              # Auth & Profile Pages
+│   │   ├── basket/               # Bag Drawer & API
+│   │   ├── chat/                 # SignalR Client & Concierge Widget
+│   │   ├── checkout/             # Checkout Flow
+│   │   ├── comments/             # Product Reviews
+│   │   ├── emails/               # SSE Notification Bell
+│   │   ├── favorites/            # Wishlist Page
+│   │   ├── orders/               # Orders List & Detail
+│   │   ├── products/             # Storefront & Product Detail
+│   │   └── shared/               # API Client, Zustand Store, Header/Footer
+│   ├── e2e/
+│   │   └── full-site.spec.ts     # Playwright End-to-End Test Suite (13 tests)
+│   ├── playwright.config.ts
+│   └── Dockerfile
 │
-└── inftastructer/         # Data & External Services Layer
-    ├── Data/              # AppDbContext & Fluent API Entity Configurations
-    ├── Migrations/        # Entity Framework Core Code-First Migrations
-    └── Repository/        # Repositories, UnitOfWork, Token Generation & Redis Cart Implementation
+└── docker-compose.yml            # Full stack: postgres, redis, api, web
 ```
 
 ---
 
-## 🛠️ Tech Stack
-
-- **Backend Framework:** ASP.NET Core Web API (.NET 10)
-- **Language:** C# 13
-- **ORM:** Entity Framework Core 10 (Code-First)
-- **Database:** Microsoft SQL Server
-- **Caching:** Redis (StackExchange.Redis)
-- **Identity & Security:** ASP.NET Core Identity, JWT Bearer Tokens, Refresh Tokens
-- **Mapping:** AutoMapper
-- **Mailing:** MailKit & MimeKit
-- **Payment Gateway:** Stripe API
-- **API Documentation:** Swagger / OpenAPI & Stoplight Elements
-
----
-
-## 🚀 Getting Started
+## 🚀 Getting Started (Docker Compose — Recommended)
 
 ### Prerequisites
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/)
 
-Ensure you have the following installed on your machine:
-- [.NET 10 SDK](https://dotnet.microsoft.com/download)
-- [Microsoft SQL Server](https://www.microsoft.com/en-us/sql-server/sql-server-downloads)
-- [Redis Server](https://redis.io/download/) (running on `localhost:6379`)
-
-### 1. Clone the Repository
-
+### Run the Full Stack
 ```bash
-git clone https://github.com/ahmed-Basal/shopping-asp-main-main.git
-cd shopping-asp-main-main/shopping-asp-main-main
+cd shopping-asp-main-main
+docker compose up -d --build
 ```
 
-### 2. Configure Connection Strings
+Services will be available at:
+- **Web Storefront:** `http://localhost:3002`
+- **API & Swagger:** `http://localhost:8081/swagger`
+- **PostgreSQL:** `localhost:5432` (`shopping_ecommerce`)
+- **Redis:** `localhost:6380`
 
-Update `api/appsettings.Development.json` with your SQL Server and Redis connection strings:
-
-```json
-{
-  "ConnectionStrings": {
-    "DefaultConnection": "Server=.;Database=new-ecomercev1;Trusted_Connection=True;MultipleActiveResultSets=true;TrustServerCertificate=True",
-    "Redis": "localhost:6379"
-  },
-  "Token": {
-    "Secret": "your_long_super_secret_key_here_for_hmac_sha512",
-    "Issuer": "http://localhost:5239"
-  }
-}
-```
-
-### 3. Run Database Migrations
-
-Apply EF Core migrations to create/update tables (including the `RefreshTokens` table):
-
-```bash
-dotnet ef database update --project inftastructer --startup-project api
-```
-
-### 4. Run the API
-
-```bash
-dotnet run --project api
-```
-
-The API will start listening at:
-- **API Host:** `http://localhost:5239`
-- **Swagger Documentation:** `http://localhost:5239/swagger`
-- **Stoplight Elements Docs:** `http://localhost:5239/docs`
+### Default Seeded Accounts (`RoleSeeder`)
+| Role | Email | Password |
+|---|---|---|
+| **Admin** | `admin@shopping.com` | `Admin@123456` |
+| **Customer** | `customer@shopping.com` | `Customer@123456` |
 
 ---
 
-## 📡 API Endpoints Overview
+## 🧪 End-to-End Testing (Playwright)
 
-| Area | HTTP Method | Endpoint | Description |
-| :--- | :--- | :--- | :--- |
-| **Auth** | `POST` | `/api/Account/register` | Register new user account |
-| **Auth** | `POST` | `/api/Account/login` | Login, returns JWT + Refresh Token (JSON & Cookies) |
-| **Auth** | `POST` | `/api/Account/refresh-token` | Renew expired access token using refresh token (Rotation) |
-| **Auth** | `POST` | `/api/Account/revoke-token` | Revoke active refresh token on logout |
-| **Auth** | `GET`  | `/api/Account/ActiveEmail` | Confirm user email address via token |
-| **Auth** | `POST` | `/api/Account/forget-password` | Request password reset code via email |
-| **Auth** | `POST` | `/api/Account/reset-password` | Reset password using email verification code |
-| **Auth** | `POST` | `/api/Account/change-password` | Change password for authenticated user |
-| **Auth** | `PUT`  | `/api/Account/update-address` | Update user shipping address |
-| **Products** | `GET` | `/api/Product/get-all` | Get paginated list of products with filters |
-| **Products** | `GET` | `/api/Product/get-by-id/{id}` | Get product details by ID |
-| **Products** | `POST` | `/api/Product/Add-Product` | Create new product with photo uploads |
-| **Categories** | `GET` | `/api/Categories/get-all` | Get all product categories |
-| **Categories** | `POST` | `/api/Categories/add-category` | Create new category |
-| **Basket** | `GET` | `/api/Baskets/get-basket` | Retrieve customer Redis shopping cart |
-| **Basket** | `POST` | `/api/Baskets/create-cart` | Create customer basket in Redis |
-| **Basket** | `PUT` | `/api/Baskets/update-item` | Add / Update item in customer basket |
-| **Basket** | `DELETE`| `/api/Baskets/delete-cart` | Clear / Delete customer basket |
-| **Comments** | `POST` | `/api/Comments/ADD-Commnent` | Add review or comment to product |
-| **Checkout** | `POST` | `/api/Checkout/Create/{id}` | Process checkout with selected delivery |
+The E2E suite in `web/e2e/full-site.spec.ts` covers **Guest**, **Customer** (RBAC + full shopping flow), and **Admin** (all 5 dashboard tabs), plus desktop (`1280x800`) and mobile (`375x812`) responsive checks:
+
+```bash
+cd web
+npx playwright test --reporter=list
+```
 
 ---
 
 ## 👨‍💻 Author
 
-Developed with ❤️ by **[Ahmed Bassal](https://github.com/ahmed-Basal)**
+Developed by **[Ahmed Bassal](https://github.com/ahmed-Basal)**

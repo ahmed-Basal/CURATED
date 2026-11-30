@@ -1,0 +1,38 @@
+@import "tailwindcss";
+
+:root {
+  --font-display: "Bodoni Moda", Georgia, serif;
+  --font-sans: "Manrope", ui-sans-serif, system-ui, sans-serif;
+  --bg-canvas: #ffffff;
+  --bg-surface: #fafaf8;
+  --bg-stone: #f3f0eb;
+  --bg-hero: #3e352b;
+  --bg-taupe: #b29f8b;
+  --ink-primary: #1a1c1e;
+  --ink-secondary: #52525b;
+  --ink-muted: #71717a;
+  --border-hairline: #eaeae6;
+  --accent-terracotta: #d14949;
+  --accent-sage: #16a34a;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: var(--bg-canvas);
+    color: var(--ink-primary);
+    font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+.font-editorial {
+  font-family: var(--font-display), Georgia, serif;
+}
+
+.tabular-price {
+  font-variant-numeric: tabular-nums;
+}
