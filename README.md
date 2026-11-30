@@ -69,6 +69,11 @@ docker compose up -d --build
 | :---: | :---: |
 | <img src="docs/assets/screenshots/admin-dashboard.png" alt="5-Tab Admin Dashboard" width="480" /> | <img src="docs/assets/screenshots/concierge-chat.png" alt="Real-Time SignalR Concierge Chat Widget" width="480" /> |
 
+### Background Jobs & Infrastructure
+| Hangfire Background Jobs (`/hangfire`) | Health Check — PostgreSQL & Redis (`/health`) |
+| :---: | :---: |
+| <img src="docs/assets/screenshots/hangfire-dashboard.png" alt="Hangfire Background Jobs Dashboard" width="480" /> | <img src="docs/assets/screenshots/health-redis.png" alt="PostgreSQL and Redis Health Check" width="480" /> |
+
 ---
 
 ## Key Features
