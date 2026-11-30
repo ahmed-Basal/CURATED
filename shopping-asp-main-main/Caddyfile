@@ -1,0 +1,6 @@
+{$DOMAIN} {
+    encode gzip
+    @realtime path /hubs/* /api/v1/emails/stream*
+    reverse_proxy @realtime api:8080
+    reverse_proxy web:3000
+}

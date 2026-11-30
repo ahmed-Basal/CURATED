@@ -34,6 +34,10 @@ async function proxyRequest(
   if (authorization) forwardHeaders.set("authorization", authorization);
   if (contentType) forwardHeaders.set("content-type", contentType);
   if (accept) forwardHeaders.set("accept", accept);
+  for (const h of ["x-forwarded-for", "x-forwarded-proto", "x-forwarded-host", "x-real-ip"]) {
+    const v = req.headers.get(h);
+    if (v) forwardHeaders.set(h, v);
+  }
 
   const hasBody = req.method !== "GET" && req.method !== "HEAD";
   const body = hasBody ? await req.arrayBuffer() : undefined;

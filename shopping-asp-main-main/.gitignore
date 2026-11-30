@@ -365,3 +365,6 @@ FodyWeavers.xsd
 # Next.js & Playwright
 .next/
 playwright-report/
+
+# Production environment secrets
+.env

@@ -1,0 +1,92 @@
+services:
+  caddy:
+    image: caddy:2-alpine
+    container_name: shopping-caddy
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    environment:
+      DOMAIN: ${DOMAIN}
+    depends_on:
+      - web
+      - api
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:17-alpine
+    container_name: shopping-postgres
+    environment:
+      POSTGRES_DB: shopping_ecommerce
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d shopping_ecommerce"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: shopping-redis
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    container_name: shopping-api
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__DefaultConnection: Host=postgres;Port=5432;Database=shopping_ecommerce;Username=postgres;Password=${POSTGRES_PASSWORD}
+      ConnectionStrings__Redis: redis:6379
+      Token__Secret: ${JWT_SECRET}
+      Token__Issuer: https://${DOMAIN}
+      Cors__AllowedOrigins__0: https://${DOMAIN}
+      EmailSetting__BaseUrl: https://${DOMAIN}
+      EmailSetting__Password: ${SMTP_PASSWORD:-}
+      EmailSetting__Username: ${SMTP_USERNAME:-}
+      EmailSetting__From: ${SMTP_FROM:-noreply@curated.local}
+    volumes:
+      - api_uploads:/app/wwwroot/images
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_PUBLIC_URL: https://${DOMAIN}
+    container_name: shopping-web
+    depends_on:
+      - api
+    environment:
+      NODE_ENV: production
+      API_ORIGIN: http://api:8080
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  redis_data:
+  api_uploads:
+  caddy_data:
+  caddy_config:
