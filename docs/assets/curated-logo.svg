@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="180" viewBox="0 0 640 180" role="img" aria-labelledby="curated-logo-title curated-logo-desc">
+  <title id="curated-logo-title">CURATED Luxury E-Commerce</title>
+  <desc id="curated-logo-desc">Architectural monogram and editorial wordmark for CURATED full-stack e-commerce platform.</desc>
+  <g id="frame-outer" fill="none" stroke="#B29F8B" stroke-width="1.5">
+    <rect x="24" y="24" width="132" height="132" rx="22" />
+  </g>
+  <g id="monogram-arc" fill="none" stroke="#1A1C1E" stroke-width="4.5" stroke-linecap="round">
+    <path d="M 118 62 A 34 34 0 1 0 118 118" />
+  </g>
+  <g id="monogram-bar" fill="#B29F8B">
+    <rect x="104" y="86" width="28" height="8" rx="4" />
+  </g>
+  <g id="wordmark" fill="#1A1C1E">
+    <text x="184" y="96" font-family="Georgia, 'Times New Roman', serif" font-size="52" letter-spacing="10">CURATED</text>
+  </g>
+  <g id="tagline" fill="#71717A">
+    <text x="188" y="128" font-family="'Segoe UI', Arial, sans-serif" font-size="13" letter-spacing="3.5">ATELIER COMMERCE · .NET 10 + NEXT.JS 15</text>
+  </g>
+</svg>

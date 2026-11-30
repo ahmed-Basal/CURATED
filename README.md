@@ -1,125 +1,103 @@
-# 🛍️ CURATED — Full-Stack Luxury E-Commerce Platform
+<p align="center">
+  <img src="docs/assets/curated-logo.svg" alt="CURATED Luxury E-Commerce" width="640" height="180" />
+</p>
 
-![.NET](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet&logoColor=white)
-![Next.js](https://img.shields.io/badge/Next.js-15-000000?logo=nextdotjs&logoColor=white)
-![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
-![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?logo=typescript&logoColor=white)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)
-![Redis](https://img.shields.io/badge/Redis-7-DC382D?logo=redis&logoColor=white)
-![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
-![Playwright](https://img.shields.io/badge/Playwright-E2E%20Verified-2EAD33?logo=playwright&logoColor=white)
+# CURATED
 
-A full-stack, luxury fashion e-commerce platform (**CURATED**) built with an **ASP.NET Core (.NET 10) Vertical Slice Architecture API** and a **Next.js 15 App Router** frontend — containerized with **Docker Compose**, backed by **PostgreSQL** & **Redis**, featuring **SignalR** live concierge chat, **Hangfire** background jobs, **Server-Sent Events (SSE)** email notifications, **Stripe** payment intents, **RBAC** (`Admin` / `Customer`), and a **Playwright** end-to-end test suite.
+Full-stack e-commerce storefront and admin platform built with an **ASP.NET Core (.NET 10) Vertical Slice API** and a **Next.js 15 App Router** frontend, backed by **PostgreSQL 17**, **Redis 7**, **SignalR**, and **Hangfire**.
 
----
+## Why CURATED
 
-## 🌟 Key Features
+- **Vertical Slice Backend (`api/`):** Feature-isolated modules (`Account`, `Products`, `Categories`, `Basket`, `Orders`, `Checkout`, `Comments`, `Favorites`, `Chat`, `Emails`) with EF Core + Npgsql and minimal boilerplate.
+- **Luxury Storefront & Admin (`web/`):** Next.js 15 + React 19 + Tailwind CSS 4 UI with product variants, Redis-backed bag drawer, wishlist, order tracking, live SignalR concierge chat, SSE email notifications, and a 5-tab Admin Dashboard (`/admin`).
+- **Production-Ready Auth & RBAC:** ASP.NET Core Identity, JWT access tokens, 64-byte Refresh Token rotation in `HttpOnly` cookies, and `Admin` / `Customer` role enforcement.
+- **Verified End-to-End:** 13 Playwright E2E tests covering Guest, Customer, Admin, and responsive desktop (`1280x800`) + mobile (`375x812`) layouts.
 
-### Storefront & Customer Experience (`web/`)
-- **Gallery-Minimal Storefront:** Editorial hero, category filtering, live search, sorting (`name`, `priceasc`, `pricedesc`), and pagination.
-- **Product Detail & Variants:** Multi-photo gallery, color swatches & size selection, stock status, coupon code copy, wishlist toggle, and customer reviews.
-- **Redis Shopping Bag Drawer:** Persistent cart with real-time quantity updates, item removal, and subtotal calculation.
-- **Checkout & Order Tracking:** Shipping address management, delivery method selection, coupon validation, optional Stripe PaymentIntent initialization, and order history (`/orders`, `/orders/[id]`).
-- **Real-Time Client Concierge & Notifications:**
-  - **SignalR Live Chat Widget** (`ATELIER CONCIERGE`) for direct customer-to-admin messaging.
-  - **Live Email Notification Bell** powered by **SSE** (`/api/v1/emails/stream`).
-- **Responsive Design:** Verified desktop (`1280x800`) and mobile (`375x812`) layouts with mobile navigation.
+## Quick Start (Docker Compose)
 
-### Admin Dashboard (`/admin`)
-- **Products & Categories Management:** Create, edit, and delete products (with multi-image upload, variants, and coupons) and categories.
-- **Users & Role Management:** Search registered users and manage `Admin` / `Customer` roles.
-- **Admin Live Chat:** View client conversations and reply in real time via SignalR.
-- **Email SSE Stream:** Queue emails via Hangfire and monitor live delivery events.
+Prerequisites: [Docker Desktop](https://www.docker.com/products/docker-desktop/).
 
-### Backend Architecture (`api/`)
-- **Vertical Slice Architecture:** Modular feature folders (`Account`, `Basket`, `Categories`, `Chat`, `Checkout`, `Comments`, `Emails`, `Favorites`, `Orders`, `Products`, `Shared`).
-- **Authentication & Security:**
-  - **ASP.NET Core Identity** with email confirmation, password reset, and seeded `Admin` & `Customer` roles (`RoleSeeder`).
-  - **JWT + Refresh Token Rotation:** 64-byte refresh tokens with reuse detection and secure `HttpOnly` cookies.
-  - **Rate Limiting & Security Headers:** Fixed-window global and `auth` rate limiters, CSP/security headers, and global exception handling.
-- **Database & Caching:** **PostgreSQL 17** (EF Core + Npgsql) and **Redis 7** (`StackExchange.Redis`).
-
----
-
-## 🏗️ Project Structure
-
-```text
-shopping-asp-main-main/
-├── api/                          # ASP.NET Core (.NET 10) Vertical Slice API
-│   ├── Account/                  # Auth, Identity, JWT, Refresh Tokens, Roles, Address
-│   ├── Basket/                   # Redis-backed Shopping Bag
-│   ├── Categories/               # Category CRUD
-│   ├── Chat/                     # SignalR Hub & Conversation Endpoints
-│   ├── Checkout/                 # Delivery Methods, Coupons & Stripe PaymentIntent
-│   ├── Comments/                 # Product Reviews
-│   ├── Emails/                   # MailKit + Hangfire + SSE Stream
-│   ├── Favorites/                # Wishlist Endpoints
-│   ├── Orders/                   # Order Creation & Tracking
-│   ├── Products/                 # Catalog, Search, Pagination & Image Storage
-│   ├── Shared/                   # DbContext, Middleware, Helpers
-│   ├── Program.cs
-│   └── Dockerfile
-│
-├── web/                          # Next.js 15 + React 19 + Tailwind CSS 4 Frontend
-│   ├── src/
-│   │   ├── app/                  # App Router Pages & API Proxy (/api/v1/[...path])
-│   │   ├── admin/                # Admin Dashboard (/admin)
-│   │   ├── account/              # Auth & Profile Pages
-│   │   ├── basket/               # Bag Drawer & API
-│   │   ├── chat/                 # SignalR Client & Concierge Widget
-│   │   ├── checkout/             # Checkout Flow
-│   │   ├── comments/             # Product Reviews
-│   │   ├── emails/               # SSE Notification Bell
-│   │   ├── favorites/            # Wishlist Page
-│   │   ├── orders/               # Orders List & Detail
-│   │   ├── products/             # Storefront & Product Detail
-│   │   └── shared/               # API Client, Zustand Store, Header/Footer
-│   ├── e2e/
-│   │   └── full-site.spec.ts     # Playwright End-to-End Test Suite (13 tests)
-│   ├── playwright.config.ts
-│   └── Dockerfile
-│
-└── docker-compose.yml            # Full stack: postgres, redis, api, web
-```
-
----
-
-## 🚀 Getting Started (Docker Compose — Recommended)
-
-### Prerequisites
-- [Docker Desktop](https://www.docker.com/products/docker-desktop/)
-
-### Run the Full Stack
 ```bash
-cd shopping-asp-main-main
+git clone https://github.com/ahmed-Basal/shopping-asp-main-main.git
+cd shopping-asp-main-main/shopping-asp-main-main
 docker compose up -d --build
 ```
 
-Services will be available at:
-- **Web Storefront:** `http://localhost:3002`
-- **API & Swagger:** `http://localhost:8081/swagger`
-- **PostgreSQL:** `localhost:5432` (`shopping_ecommerce`)
-- **Redis:** `localhost:6380`
-
-### Default Seeded Accounts (`RoleSeeder`)
-| Role | Email | Password |
+| Service | URL / Port | Description |
 |---|---|---|
-| **Admin** | `admin@shopping.com` | `Admin@123456` |
-| **Customer** | `customer@shopping.com` | `Customer@123456` |
+| `web` | `http://localhost:3002` | Next.js 15 Storefront & Admin UI |
+| `api` | `http://localhost:8081` | ASP.NET Core 10 API (`/swagger` for OpenAPI) |
+| `postgres` | `localhost:5432` | PostgreSQL 17 (`shopping_ecommerce`) |
+| `redis` | `localhost:6380` | Redis 7 (Shopping Bag cache) |
 
----
+## Usage & Seeded Accounts
 
-## 🧪 End-to-End Testing (Playwright)
+On startup in Development, `RoleSeeder` seeds two accounts:
 
-The E2E suite in `web/e2e/full-site.spec.ts` covers **Guest**, **Customer** (RBAC + full shopping flow), and **Admin** (all 5 dashboard tabs), plus desktop (`1280x800`) and mobile (`375x812`) responsive checks:
+| Role | Email | Password | Capabilities |
+|---|---|---|---|
+| **Admin** | `admin@shopping.com` | `Admin@123456` | Full catalog, categories, users/roles, SignalR chat, email SSE stream (`/admin`) |
+| **Customer** | `customer@shopping.com` | `Customer@123456` | Browse, wishlist, reviews, Redis bag, checkout, orders, concierge chat |
+
+## Local Development (Without Docker for App)
+
+Start PostgreSQL (`localhost:5432`) and Redis (`localhost:6379`), then run the API and Web separately:
 
 ```bash
-cd web
+# 1. Backend API (http://localhost:5239)
+cd shopping-asp-main-main/api
+dotnet run --launch-profile http
+
+# 2. Frontend Web (http://localhost:3000)
+cd shopping-asp-main-main/web
+npm install
+npm run dev
+```
+
+## Configuration
+
+| Variable | Default / Location | Purpose |
+|---|---|---|
+| `ConnectionStrings__DefaultConnection` | `Host=postgres;Port=5432;Database=shopping_ecommerce;...` | PostgreSQL connection string |
+| `ConnectionStrings__Redis` | `redis:6379` | Redis connection string |
+| `Token__Secret` | `api/appsettings.Development.json` | HMAC-SHA512 JWT signing key (replace in production) |
+| `API_ORIGIN` | `http://api:8080` (Docker) / `http://localhost:5239` (local) | Next.js server-side API proxy target |
+| `NEXT_PUBLIC_API_PUBLIC_URL` | `http://localhost:8081` | Browser-side SignalR Hub URL |
+| `StripeSettings__*` | Empty in dev | Optional Stripe keys for PaymentIntent & webhooks |
+
+> **Note:** Before deploying to production behind a reverse proxy, replace `Token__Secret` and `POSTGRES_PASSWORD`, set `ASPNETCORE_ENVIRONMENT=Production`, and configure `ForwardedHeaders` so the API rate limiter (`80 req / 30s`) tracks real client IPs.
+
+## End-to-End Tests (Playwright)
+
+```bash
+cd shopping-asp-main-main/web
 npx playwright test --reporter=list
 ```
 
----
+Covers storefront discovery, product variants, guest gates, registration, Customer RBAC + checkout, Admin 5-tab dashboard, and desktop/mobile overflow checks (`13/13` passing).
 
-## 👨‍💻 Author
+## Project Structure
 
-Developed by **[Ahmed Bassal](https://github.com/ahmed-Basal)**
+```text
+shopping-asp-main-main/
+├── docs/assets/                   # Brand SVG logo, motion spec & animation recipe
+└── shopping-asp-main-main/
+    ├── api/                       # ASP.NET Core 10 Vertical Slice API
+    │   ├── Account/               # Identity, JWT, Refresh Tokens, Roles, Address
+    │   ├── Basket/                # Redis Shopping Bag
+    │   ├── Categories/            # Category CRUD
+    │   ├── Chat/                  # SignalR Hub & History
+    │   ├── Checkout/              # Delivery Methods, Coupons & Stripe
+    │   ├── Comments/              # Product Reviews
+    │   ├── Emails/                # MailKit, Hangfire & SSE Stream
+    │   ├── Favorites/             # Wishlist
+    │   ├── Orders/                # Order Creation & Tracking
+    │   ├── Products/              # Catalog, Search, Pagination & Media
+    │   └── Shared/                # AppDbContext, Middleware, Helpers
+    ├── web/                       # Next.js 15 App Router Frontend + Playwright E2E
+    └── docker-compose.yml
+```
+
+## Author
+
+Built by **[Ahmed Bassal](https://github.com/ahmed-Basal)**.
