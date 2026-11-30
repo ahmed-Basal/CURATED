@@ -44,15 +44,30 @@ docker compose up -d --build
 
 ---
 
-## Screenshots
+## Visual Tour
 
-| Storefront (Desktop) | Product Detail & Variants |
+### Storefront & Shopping Flow
+| Desktop Storefront (`/`) | Product Detail & Variants (`/products/[id]`) |
 | :---: | :---: |
 | <img src="docs/assets/screenshots/storefront.png" alt="CURATED Desktop Storefront" width="480" /> | <img src="docs/assets/screenshots/product-detail.png" alt="Product Detail with Color and Size Variants" width="480" /> |
 
-| Admin Dashboard (`/admin`) | Mobile Storefront (`375x812`) |
+| Redis Bag Drawer | Saved Wishlist (`/favorites`) |
 | :---: | :---: |
-| <img src="docs/assets/screenshots/admin-dashboard.png" alt="Admin Dashboard" width="480" /> | <img src="docs/assets/screenshots/mobile-storefront.png" alt="Mobile Responsive Storefront" width="220" /> |
+| <img src="docs/assets/screenshots/bag-drawer.png" alt="Slide-Over Redis Shopping Bag Drawer" width="480" /> | <img src="docs/assets/screenshots/favorites.png" alt="Saved Wishlist Page" width="480" /> |
+
+### Checkout, Orders & Account
+| Checkout & Delivery (`/checkout`) | Orders History (`/orders`) |
+| :---: | :---: |
+| <img src="docs/assets/screenshots/checkout.png" alt="Checkout with Shipping, Delivery, Coupons, and Stripe" width="480" /> | <img src="docs/assets/screenshots/orders.png" alt="Order History and Tracking" width="480" /> |
+
+| Account & Saved Address (`/account`) | Mobile Responsive (`375x812`) |
+| :---: | :---: |
+| <img src="docs/assets/screenshots/account.png" alt="Account Profile and Saved Address" width="480" /> | <img src="docs/assets/screenshots/mobile-storefront.png" alt="Mobile Responsive Storefront" width="210" /> |
+
+### Admin Dashboard & Live Concierge
+| Admin Dashboard (`/admin`) | SignalR Live Concierge Chat |
+| :---: | :---: |
+| <img src="docs/assets/screenshots/admin-dashboard.png" alt="5-Tab Admin Dashboard" width="480" /> | <img src="docs/assets/screenshots/concierge-chat.png" alt="Real-Time SignalR Concierge Chat Widget" width="480" /> |
 
 ---
 
