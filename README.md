@@ -39,8 +39,8 @@ Skip wiring JWT auth, Redis carts, Stripe payments, SignalR live chat, and admin
 **Prerequisites:** [Docker Desktop](https://www.docker.com/products/docker-desktop/)
 
 ```bash
-git clone https://github.com/ahmed-Basal/Luxury.git
-cd Luxury/shopping-asp-main-main
+git clone https://github.com/ahmed-Basal/CURATED.git
+cd CURATED/shopping-asp-main-main
 docker compose up -d --build
 # → Storefront: http://localhost:3002 | API Docs: http://localhost:8081/swagger
 ```
