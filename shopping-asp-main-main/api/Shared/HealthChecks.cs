@@ -1,10 +1,10 @@
+using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
-using Npgsql;
 using StackExchange.Redis;
 
 namespace api.Shared;
 
-public sealed class PostgresHealthCheck(IConfiguration configuration) : IHealthCheck
+public sealed class SqlServerHealthCheck(IConfiguration configuration) : IHealthCheck
 {
     public async Task<HealthCheckResult> CheckHealthAsync(
         HealthCheckContext context,
@@ -12,21 +12,21 @@ public sealed class PostgresHealthCheck(IConfiguration configuration) : IHealthC
     {
         var connString = configuration.GetConnectionString("DefaultConnection");
         if (string.IsNullOrWhiteSpace(connString))
-            return HealthCheckResult.Unhealthy("PostgreSQL connection string is missing.");
+            return HealthCheckResult.Unhealthy("SQL Server connection string is missing.");
 
         try
         {
-            var builder = new NpgsqlConnectionStringBuilder(connString) { Timeout = 2 };
-            await using var conn = new NpgsqlConnection(builder.ConnectionString);
+            var builder = new SqlConnectionStringBuilder(connString) { ConnectTimeout = 5 };
+            await using var conn = new SqlConnection(builder.ConnectionString);
             await conn.OpenAsync(cancellationToken);
             await using var cmd = conn.CreateCommand();
             cmd.CommandText = "SELECT 1";
             await cmd.ExecuteScalarAsync(cancellationToken);
-            return HealthCheckResult.Healthy("PostgreSQL is reachable.");
+            return HealthCheckResult.Healthy("SQL Server is reachable.");
         }
         catch (Exception ex)
         {
-            return HealthCheckResult.Unhealthy("PostgreSQL check failed.", ex);
+            return HealthCheckResult.Unhealthy("SQL Server check failed.", ex);
         }
     }
 }

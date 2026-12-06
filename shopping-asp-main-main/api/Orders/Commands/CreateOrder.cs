@@ -79,7 +79,7 @@ public static class CreateOrder
                 return Result<Response>.BadRequest("Delivery method not found.");
 
             var productIds = basket.Items.Select(i => i.ProductId).Distinct().ToList();
-            // Tracked load so PostgreSQL xmin concurrency guards StockQuantity decrements
+            // Tracked load so SQL Server rowversion concurrency guards StockQuantity decrements
             var productsById = await db.Products
                 .Include(p => p.Photos)
                 .Where(p => productIds.Contains(p.Id))

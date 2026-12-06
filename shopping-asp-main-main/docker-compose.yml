@@ -1,18 +1,17 @@
 services:
-  postgres:
-    image: postgres:17-alpine
-    container_name: shopping-postgres
+  mssql:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: shopping-mssql
     environment:
-      POSTGRES_DB: shopping_ecommerce
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: YourStrong@Passw0rd
     ports:
-      - "5432:5432"
+      - "1433:1433"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - mssql_data:/var/opt/mssql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d shopping_ecommerce"]
-      interval: 5s
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'YourStrong@Passw0rd' -C -Q 'SELECT 1' || exit 1"]
+      interval: 10s
       timeout: 5s
       retries: 10
 
@@ -37,14 +36,14 @@ services:
     ports:
       - "8081:8080"
     depends_on:
-      postgres:
+      mssql:
         condition: service_healthy
       redis:
         condition: service_healthy
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_URLS: http://+:8080
-      ConnectionStrings__DefaultConnection: Host=postgres;Port=5432;Database=shopping_ecommerce;Username=postgres;Password=postgres
+      ConnectionStrings__DefaultConnection: Server=mssql,1433;Database=shopping_ecommerce;User Id=sa;Password=YourStrong@Passw0rd;TrustServerCertificate=True;
       ConnectionStrings__Redis: redis:6379
     volumes:
       - api_uploads:/app/wwwroot/images
@@ -65,6 +64,6 @@ services:
       API_ORIGIN: http://api:8080
 
 volumes:
-  postgres_data:
+  mssql_data:
   redis_data:
   api_uploads:

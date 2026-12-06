@@ -7,17 +7,17 @@ using api.Shared;
 using FluentValidation;
 using Hangfire;
 using Hangfire.Dashboard;
-using Hangfire.PostgreSql;
+using Hangfire.SqlServer;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
-using Npgsql;
 using StackExchange.Redis;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -46,11 +46,15 @@ builder.Services.AddSwaggerGen(options =>
     });
 });
 
-var postgresConnection = builder.Configuration.GetConnectionString("DefaultConnection")
-                         ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection is not configured.");
+var sqlConnection = builder.Configuration.GetConnectionString("DefaultConnection")
+                    ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection is not configured.");
 
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseNpgsql(postgresConnection)
+    options.UseSqlServer(sqlConnection, sql =>
+        sql.EnableRetryOnFailure(
+            maxRetryCount: 5,
+            maxRetryDelay: TimeSpan.FromSeconds(15),
+            errorNumbersToAdd: null))
         .ConfigureWarnings(w => w.Ignore(RelationalEventId.PendingModelChangesWarning)));
 
 builder.Services.AddIdentity<AppUser, IdentityRole>()
@@ -159,24 +163,23 @@ builder.Services.AddCors(options =>
 builder.Services.AddSingleton<IConnectionMultiplexer>(_ =>
 {
     var redisConnection = builder.Configuration.GetConnectionString("Redis") ?? "localhost:6379";
-    var options = ConfigurationOptions.Parse(redisConnection, true);
-    options.AbortOnConnectFail = false;
-    return ConnectionMultiplexer.Connect(options);
+    return ConnectionMultiplexer.Connect(ParseRedisConfiguration(redisConnection));
 });
 
 builder.Services.AddHealthChecks()
-    .AddCheck<PostgresHealthCheck>("postgresql")
+    .AddCheck<SqlServerHealthCheck>("sqlserver")
     .AddCheck<RedisHealthCheck>("redis");
 
-var usePostgresHangfire = !builder.Environment.IsDevelopment() || CanConnectToPostgres(postgresConnection);
+var useInMemoryHangfire = builder.Configuration.GetValue<bool>("Hangfire:UseInMemory", false);
+var canUseSqlServer = !builder.Environment.IsDevelopment() || CanConnectToSqlServer(sqlConnection);
 builder.Services.AddHangfire(config =>
 {
     config.SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
           .UseSimpleAssemblyNameTypeSerializer()
           .UseRecommendedSerializerSettings();
 
-    if (usePostgresHangfire)
-        config.UsePostgreSqlStorage(o => o.UseNpgsqlConnection(postgresConnection));
+    if (!useInMemoryHangfire && canUseSqlServer)
+        config.UseSqlServerStorage(sqlConnection);
     else
         config.UseInMemoryStorage();
 });
@@ -194,9 +197,9 @@ builder.Services.AddEndpoints(typeof(Program).Assembly);
 
 var app = builder.Build();
 
-if (!usePostgresHangfire)
+if (useInMemoryHangfire || !canUseSqlServer)
 {
-    app.Logger.LogWarning("PostgreSQL is unreachable in Development; Hangfire is running with InMemoryStorage.");
+    app.Logger.LogInformation("Hangfire is running with InMemoryStorage.");
 }
 
 app.UseForwardedHeaders();
@@ -204,7 +207,7 @@ app.UseExceptionHandler();
 app.UseMiddleware<SecurityHeadersMiddleware>();
 app.UseRateLimiter();
 
-if (app.Environment.IsDevelopment())
+if (app.Environment.IsDevelopment() || builder.Configuration.GetValue<bool>("Swagger:Enabled", false))
 {
     app.UseSwagger();
     app.UseSwaggerUI(c =>
@@ -262,7 +265,7 @@ app.UseHangfireDashboard("/hangfire", new DashboardOptions
 {
     Authorization = app.Environment.IsDevelopment()
         ? [new AllowAllDashboardAuthorizationFilter()]
-        : []
+        : [new AdminDashboardAuthorizationFilter()]
 });
 
 app.MapHealthChecks("/health", new HealthCheckOptions
@@ -297,21 +300,22 @@ using (var scope = app.Services.CreateScope())
     recurringJobs.AddOrUpdate<ExpiredTokenCleanupJob>(
         "cleanup-expired-verification-codes",
         job => job.CleanupExpiredVerificationCodesAsync(CancellationToken.None),
-        Cron.Minutely);
+        Cron.Daily);
 }
 
-if (usePostgresHangfire)
+if (canUseSqlServer)
 {
     using (var scope = app.Services.CreateScope())
     {
         try
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            db.Database.SetCommandTimeout(TimeSpan.FromSeconds(120));
             await db.Database.MigrateAsync();
         }
         catch (Exception ex)
         {
-            app.Logger.LogWarning(ex, "Automatic EF Core migration skipped at startup.");
+            app.Logger.LogError(ex, "Automatic EF Core migration failed at startup.");
         }
     }
 
@@ -321,12 +325,12 @@ if (usePostgresHangfire)
 
 app.Run();
 
-static bool CanConnectToPostgres(string connString)
+static bool CanConnectToSqlServer(string connString)
 {
     try
     {
-        var csb = new NpgsqlConnectionStringBuilder(connString) { Timeout = 2 };
-        using var conn = new NpgsqlConnection(csb.ConnectionString);
+        var csb = new SqlConnectionStringBuilder(connString) { ConnectTimeout = 3 };
+        using var conn = new SqlConnection(csb.ConnectionString);
         conn.Open();
         return true;
     }
@@ -336,7 +340,54 @@ static bool CanConnectToPostgres(string connString)
     }
 }
 
+static ConfigurationOptions ParseRedisConfiguration(string raw)
+{
+    if (raw.StartsWith("redis://", StringComparison.OrdinalIgnoreCase) ||
+        raw.StartsWith("rediss://", StringComparison.OrdinalIgnoreCase))
+    {
+        var uri = new Uri(raw);
+        var options = new ConfigurationOptions
+        {
+            Ssl = uri.Scheme.Equals("rediss", StringComparison.OrdinalIgnoreCase),
+            AbortOnConnectFail = false,
+            ConnectTimeout = 5000,
+            SyncTimeout = 5000
+        };
+        options.EndPoints.Add(uri.Host, uri.Port > 0 ? uri.Port : 6379);
+
+        if (!string.IsNullOrEmpty(uri.UserInfo))
+        {
+            var parts = uri.UserInfo.Split(':', 2);
+            if (parts.Length == 2)
+            {
+                if (!string.IsNullOrEmpty(parts[0]))
+                    options.User = Uri.UnescapeDataString(parts[0]);
+                options.Password = Uri.UnescapeDataString(parts[1]);
+            }
+            else if (parts.Length == 1 && !string.IsNullOrEmpty(parts[0]))
+            {
+                options.Password = Uri.UnescapeDataString(parts[0]);
+            }
+        }
+
+        return options;
+    }
+
+    var parsed = ConfigurationOptions.Parse(raw, true);
+    parsed.AbortOnConnectFail = false;
+    return parsed;
+}
+
 sealed class AllowAllDashboardAuthorizationFilter : IDashboardAuthorizationFilter
 {
     public bool Authorize(DashboardContext context) => true;
+}
+
+sealed class AdminDashboardAuthorizationFilter : IDashboardAuthorizationFilter
+{
+    public bool Authorize(DashboardContext context)
+    {
+        var user = context.GetHttpContext().User;
+        return user.Identity?.IsAuthenticated == true && user.IsInRole(Roles.Admin);
+    }
 }

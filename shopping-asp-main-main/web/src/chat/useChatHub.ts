@@ -27,6 +27,16 @@ export function useChatHub({
     const connection = new signalR.HubConnectionBuilder()
       .withUrl(SIGNALR_HUB_URL, {
         withCredentials: true,
+        accessTokenFactory: async () => {
+          try {
+            const res = await fetch("/api/hub-token", { credentials: "include", cache: "no-store" });
+            if (!res.ok) return "";
+            const data = (await res.json()) as { token?: string | null };
+            return data?.token ?? "";
+          } catch {
+            return "";
+          }
+        },
       })
       .withAutomaticReconnect()
       .configureLogging(signalR.LogLevel.Warning)

@@ -44,7 +44,7 @@ public static class GetProducts
                 query = query.Where(p => p.CategoryId == request.CategoryId.Value);
 
             if (!string.IsNullOrWhiteSpace(request.Brand))
-                query = query.Where(p => EF.Functions.ILike(p.Brand, $"%{request.Brand.Trim()}%"));
+                query = query.Where(p => EF.Functions.Like(p.Brand, $"%{request.Brand.Trim()}%"));
 
             if (request.InStockOnly == true)
                 query = query.Where(p => p.StockQuantity > 0);
@@ -56,9 +56,9 @@ public static class GetProducts
                 {
                     var pattern = $"%{word}%";
                     query = query.Where(p =>
-                        EF.Functions.ILike(p.Name, pattern) ||
-                        EF.Functions.ILike(p.Description, pattern) ||
-                        EF.Functions.ILike(p.Brand, pattern));
+                        EF.Functions.Like(p.Name, pattern) ||
+                        EF.Functions.Like(p.Description, pattern) ||
+                        EF.Functions.Like(p.Brand, pattern));
                 }
             }
 

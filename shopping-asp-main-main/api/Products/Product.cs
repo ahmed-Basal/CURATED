@@ -21,8 +21,8 @@ public sealed class Product
     public string? CouponCode { get; set; }
     public decimal CouponDiscountPercent { get; set; }
 
-    // Mapped to PostgreSQL system column 'xmin' for optimistic concurrency
-    public uint Version { get; set; }
+    // Mapped to SQL Server rowversion for optimistic concurrency
+    public byte[]? Version { get; set; }
 
     public int CategoryId { get; set; }
     public Category Category { get; set; } = null!;

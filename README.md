@@ -15,12 +15,22 @@
 <p align="center">
   <img src="https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet&logoColor=white" alt=".NET 10" />
   <img src="https://img.shields.io/badge/Next.js-15-000000?logo=nextdotjs&logoColor=white" alt="Next.js 15" />
-  <img src="https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white" alt="PostgreSQL 17" />
-  <img src="https://img.shields.io/badge/Redis-7-DC382D?logo=redis&logoColor=white" alt="Redis 7" />
+  <img src="https://img.shields.io/badge/SQL%20Server-Azure%20SQL-CC2927?logo=microsoftsqlserver&logoColor=white" alt="Azure SQL / SQL Server" />
+  <img src="https://img.shields.io/badge/Redis-Upstash%207-DC382D?logo=redis&logoColor=white" alt="Redis" />
   <img src="https://img.shields.io/badge/Playwright-13%2F13%20Passing-2EAD33?logo=playwright&logoColor=white" alt="Playwright 13/13 Passing" />
 </p>
 
-Skip wiring JWT auth, Redis carts, Stripe payments, SignalR live chat, and admin dashboards from scratch. Run a full-stack **ASP.NET Core 10 Vertical Slice API** + **Next.js 15** store locally or in production with Docker Compose.
+Skip wiring JWT auth, Redis carts, Stripe payments, SignalR live chat, and admin dashboards from scratch. Run a full-stack **ASP.NET Core 10 Vertical Slice API** + **Next.js 15** store locally or in production on **Azure App Service + Azure SQL + Upstash Redis**.
+
+---
+
+## Live Demo (Azure Free Tier)
+
+- **Storefront:** https://curated-egypt-web.azurewebsites.net
+- **API Swagger Docs:** https://curated-egypt-api.azurewebsites.net/swagger
+- **Health Check (SQL Server & Redis):** https://curated-egypt-api.azurewebsites.net/health
+
+> **Note:** Hosted on Azure Free Tier (`F1` App Service + Azure SQL Serverless `AutoPause`), so the first request after idle may take ~20–40 seconds to wake up.
 
 ---
 
@@ -94,8 +104,8 @@ graph LR
     User["Browser (Desktop / Mobile)"] --> Web["Next.js 15 Web (:3002)"]
     Web -->|"/api/v1/* Proxy"| API["ASP.NET Core 10 API (:8081)"]
     User -->|"SignalR / SSE"| API
-    API --> PG["PostgreSQL 17 (:5432)"]
-    API --> Redis["Redis 7 (:6380)"]
+    API --> SQL["Azure SQL / SQL Server (:1433)"]
+    API --> Redis["Upstash Redis / Redis 7 (:6379)"]
     API --> Jobs["Hangfire + MailKit + Stripe"]
 ```
 
@@ -105,13 +115,14 @@ graph LR
 
 | Method | Target | When to use |
 |---|---|---|
-| **Docker Compose** | VPS (Hetzner / DigitalOcean / EC2) + Caddy or Nginx | Self-hosted production, recommended |
+| **Azure App Service (Free F1)** | Azure App Service (`F1`) + Azure SQL (`AutoPause`) + Upstash Redis | Zero-cost live portfolio demo |
+| **Docker Compose** | VPS (Hetzner / DigitalOcean / EC2) + Caddy or Nginx | Self-hosted production |
 | **Managed Containers** | Railway / Render / Fly.io (`api/Dockerfile` + `web/Dockerfile`) | Zero server maintenance |
 | **Local Dev** | `dotnet run` (`:5239`) + `npm run dev` (`:3000`) | Contributing and debugging |
 
 ### Local Development (Without Docker for App)
 
-Start PostgreSQL (`localhost:5432`) and Redis (`localhost:6379`), then run:
+Start SQL Server (`localhost:1433`) and Redis (`localhost:6379`), then run:
 
 ```bash
 # Terminal 1 — Backend API (http://localhost:5239)
@@ -130,8 +141,8 @@ npm run dev
 
 | Variable | Default / Location | Purpose |
 |---|---|---|
-| `ConnectionStrings__DefaultConnection` | `Host=postgres;Port=5432;Database=shopping_ecommerce;...` | PostgreSQL connection string |
-| `ConnectionStrings__Redis` | `redis:6379` | Redis connection string |
+| `ConnectionStrings__DefaultConnection` | `Server=localhost,1433;Database=shopping_ecommerce;...` | SQL Server / Azure SQL connection string |
+| `ConnectionStrings__Redis` | `redis:6379` or `rediss://...` | Redis / Upstash TLS connection string |
 | `Token__Secret` | `api/appsettings.Development.json` | HMAC-SHA512 JWT signing key (**replace in production**) |
 | `API_ORIGIN` | `http://api:8080` (Docker) / `http://localhost:5239` (local) | Next.js server-side API proxy target |
 | `NEXT_PUBLIC_API_PUBLIC_URL` | `http://localhost:8081` | Browser-side SignalR Hub URL |
