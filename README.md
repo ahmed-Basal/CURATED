@@ -2,38 +2,56 @@
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/curated-logo-static.png" />
     <source srcset="docs/assets/curated-logo-animated.gif" type="image/gif" />
-    <img src="docs/assets/curated-logo-static.png" alt="CURATED Luxury E-Commerce" width="640" height="180" />
+    <img
+      src="docs/assets/curated-logo-static.png"
+      alt="CURATED Luxury E-Commerce"
+      width="640"
+      height="180"
+    />
   </picture>
 </p>
 
 <h1 align="center">CURATED</h1>
 
 <p align="center">
-  <strong>Self-hosted luxury e-commerce storefront and admin platform, ready in one command.</strong>
+  <strong>An editorial-grade, self-hostable luxury e-commerce storefront, real-time concierge, and admin platform — live on Azure at $0/month.</strong>
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet&logoColor=white" alt=".NET 10" />
-  <img src="https://img.shields.io/badge/Next.js-15-000000?logo=nextdotjs&logoColor=white" alt="Next.js 15" />
-  <img src="https://img.shields.io/badge/Azure-App%20Service%20%2B%20SQL-0078D4?logo=microsoftazure&logoColor=white" alt="Microsoft Azure" />
-  <img src="https://img.shields.io/badge/SQL%20Server-Azure%20SQL-CC2927?logo=microsoftsqlserver&logoColor=white" alt="Azure SQL / SQL Server" />
-  <img src="https://img.shields.io/badge/Redis-Upstash%207-DC382D?logo=redis&logoColor=white" alt="Redis" />
-  <img src="https://img.shields.io/badge/Playwright-13%2F13%20Passing-2EAD33?logo=playwright&logoColor=white" alt="Playwright 13/13 Passing" />
+  <a href="https://curated-egypt-web.azurewebsites.net"><img src="https://img.shields.io/badge/Live_Demo-Azure_($0%2Fmo)-0078D4?style=for-the-badge&logo=microsoftazure&logoColor=white" alt="Live Demo on Azure ($0/mo)" /></a>
+  <a href="https://dotnet.microsoft.com/"><img src="https://img.shields.io/badge/.NET-10.0-512BD4?style=for-the-badge&logo=dotnet&logoColor=white" alt=".NET 10" /></a>
+  <a href="https://nextjs.org/"><img src="https://img.shields.io/badge/Next.js-15.3-000000?style=for-the-badge&logo=next.js&logoColor=white" alt="Next.js 15.3" /></a>
+  <a href="https://react.dev/"><img src="https://img.shields.io/badge/React-19.1-61DAFB?style=for-the-badge&logo=react&logoColor=black" alt="React 19.1" /></a>
+  <a href="https://azure.microsoft.com/en-us/products/azure-sql/database"><img src="https://img.shields.io/badge/Azure_SQL-Serverless-CC2927?style=for-the-badge&logo=microsoftsqlserver&logoColor=white" alt="Azure SQL Serverless" /></a>
+  <a href="https://upstash.com/"><img src="https://img.shields.io/badge/Redis-Upstash_TLS-DC382D?style=for-the-badge&logo=redis&logoColor=white" alt="Upstash Redis TLS" /></a>
+  <img src="https://img.shields.io/badge/Playwright_E2E-13%2F13_Passing-2EAD33?style=for-the-badge&logo=playwright&logoColor=white" alt="Playwright 13/13 Passing" />
+  <a href="https://github.com/ahmed-Basal/CURATED/commits"><img src="https://img.shields.io/github/last-commit/ahmed-Basal/CURATED?style=for-the-badge" alt="Last commit" /></a>
 </p>
 
-Skip wiring JWT auth, Redis carts, Stripe payments, SignalR live chat, and admin dashboards from scratch. Run a full-stack **ASP.NET Core 10 Vertical Slice API** + **Next.js 15** store locally or in production on **Microsoft Azure (App Service + Azure SQL Serverless) + Upstash Redis**.
+<p align="center">
+  <a href="#live-demo-azure-free-tier">Live Demo</a> •
+  <a href="#engineering-challenges--how-they-were-solved">Engineering Challenges</a> •
+  <a href="#azure-cloud-deployment-0mo-free-architecture">Azure Deploy ($0/mo)</a> •
+  <a href="#product-capabilities-at-a-glance">Capabilities</a> •
+  <a href="#visual-tour">Visual Tour</a> •
+  <a href="#architecture">Architecture</a> •
+  <a href="#quick-start-local-docker--self-hosted">Local Quick Start</a>
+</p>
 
 ---
 
-## Live Demo (Microsoft Azure Free Tier)
+## Live Demo (Azure Free Tier)
 
-| Service | Live URL | Runtime |
-|---|---|---|
-| **Storefront (Web)** | https://curated-egypt-web.azurewebsites.net | Next.js 15 Standalone (`NODE\|22-lts`) |
-| **API Swagger Docs** | https://curated-egypt-api.azurewebsites.net/swagger | ASP.NET Core 10 (`DOTNETCORE\|10.0`) |
-| **Health Check** | https://curated-egypt-api.azurewebsites.net/health | Live Azure SQL + Upstash Redis probes |
+CURATED is deployed live on **Microsoft Azure** using a **$0/month** cost-capped free-tier topology (`F1 Free` Linux App Services + `Azure SQL Serverless Free Offer` + `Upstash Redis TLS`):
 
-Sample response from `GET /health`:
+| Service | Live URL | Runtime & Tier |
+| :--- | :--- | :--- |
+| **Storefront (Next.js 15 Standalone + Proxy)** | https://curated-egypt-web.azurewebsites.net | Azure App Service Linux (`NODE\|22-lts`, **F1 Free**, Central India) |
+| **API Swagger & Stoplight Docs (.NET 10)** | https://curated-egypt-api.azurewebsites.net/swagger | Azure App Service Linux (`DOTNETCORE\|10.0`, **F1 Free**, Central India) |
+| **Live Health Check (SQL + Redis)** | https://curated-egypt-api.azurewebsites.net/health | Live `SqlServerHealthCheck` + `RedisHealthCheck` JSON probes |
+| **Database & Cache** | `curated-sql-in26` / `curateddb` + Upstash Redis | Azure SQL Serverless **Free Offer** (`GP_S_Gen5`, AutoPause 60m) + Upstash `rediss://` |
+
+Sample live response from `GET /health`:
 
 ```json
 {
@@ -45,152 +63,162 @@ Sample response from `GET /health`:
 }
 ```
 
-> **Cold-Start Note:** Hosted on Azure Free Tier (`F1` Linux App Service Plan without Always-On + Azure SQL Serverless `AutoPause` after 60 min idle). The very first request after an idle period may take **~20–45 seconds** (or need a single refresh) while the App Services and Azure SQL resume.
+> **Cold-Start Note:** Because this demo runs strictly at **$0/month** (`alwaysOn: false` on `F1 Free` + `AutoPause` after 60 minutes of SQL inactivity), the very first request after an idle period may take **20–45 seconds** (or one refresh) while the App Services and Azure SQL resume. Subsequent requests respond immediately.
+
+<p align="center">
+  <img src="docs/assets/screenshots/storefront.png" alt="CURATED luxury fashion storefront with editorial hero and product catalog" width="900" />
+</p>
 
 ---
 
-## Quick Start
+## What is CURATED?
 
-**Prerequisites:** [Docker Desktop](https://www.docker.com/products/docker-desktop/)
+**CURATED** unifies a **luxury fashion storefront, Redis-backed shopping bag, optimistic-concurrency order engine, Stripe checkout, real-time SignalR concierge chat, live SSE email tracking, and 5-tab administrative command center** into one cohesive full-stack platform—engineered to run either as a **self-hosted Docker Compose stack** (SQL Server 2022 + Redis 7 + Caddy) or as a **zero-cost cloud deployment on Microsoft Azure** (Azure App Service + Azure SQL Serverless + Upstash Redis).
 
-```bash
-git clone https://github.com/ahmed-Basal/CURATED.git
-cd CURATED/shopping-asp-main-main
-docker compose up -d --build
-# → Storefront: http://localhost:3002 | API Docs: http://localhost:8081/swagger
-```
-
-### Seeded Accounts (`RoleSeeder`)
-
-| Role | Email | Password | Access |
-|---|---|---|---|
-| **Admin** | `admin@shopping.com` | `Admin@123456` | Full `/admin` dashboard, catalog, users, live chat, email stream |
-| **Customer** | `customer@shopping.com` | `Customer@123456` | Storefront, wishlist, reviews, Redis bag, checkout, orders, concierge chat |
+Instead of wiring JWT + rotating refresh cookies, distributed Redis carts, `rowversion` inventory protection, server-side coupon math, SignalR client-to-admin messaging, Hangfire background jobs, and Playwright E2E coverage from scratch, CURATED delivers the full vertical-slice architecture production-hardened out of the box.
 
 ---
 
-## Visual Tour
+## Engineering Challenges & How They Were Solved
 
-### Storefront & Shopping Flow
-| Desktop Storefront (`/`) | Product Detail & Variants (`/products/[id]`) |
-| :---: | :---: |
-| <img src="docs/assets/screenshots/storefront.png" alt="CURATED Desktop Storefront" width="480" /> | <img src="docs/assets/screenshots/product-detail.png" alt="Product Detail with Color and Size Variants" width="480" /> |
+Building a production-grade luxury e-commerce platform across both self-hosted Docker and a zero-cost Azure cloud topology surfaced six concrete backend, real-time, and cloud-infrastructure challenges:
 
-| Redis Bag Drawer | Saved Wishlist (`/favorites`) |
-| :---: | :---: |
-| <img src="docs/assets/screenshots/bag-drawer.png" alt="Slide-Over Redis Shopping Bag Drawer" width="480" /> | <img src="docs/assets/screenshots/favorites.png" alt="Saved Wishlist Page" width="480" /> |
+| Engineering Challenge | Root Cause / Risk | Solution Implemented |
+| :--- | :--- | :--- |
+| **1. Stock Race Conditions & Inventory Overselling** | Two shoppers checking out the last item in stock concurrently can both pass an initial `StockQuantity` check and oversell inventory. | SQL Server `rowversion` concurrency token (`Product.Version`) + tracked product loads in `CreateOrder.cs` + `DbUpdateConcurrencyException` guard + server-side price/coupon recalculation. |
+| **2. Azure SQL Serverless `AutoPause` & Free-Tier Limits** | Azure SQL Free Offer pauses after 60m idle (causing transient wake-up drops), while persistent Hangfire SQL polling would wake the DB nonstop and burn free vCore-seconds. | EF Core `EnableRetryOnFailure(5, 15s)` + `120s` startup migration timeout + `Hangfire__UseInMemory=true` on F1 + daily cleanup jobs (`Cron.Daily`) + `SqlServerHealthCheck`. |
+| **3. Cross-Origin SignalR Auth on Azure App Service** | `curated-egypt-web` and `curated-egypt-api` run on separate `*.azurewebsites.net` origins, preventing the storefront's `HttpOnly` cookie from attaching to cross-origin WebSocket handshakes. | Server-side `/api/hub-token` route (`Cache-Control: no-store`) feeding SignalR's `accessTokenFactory` (`useChatHub.ts`), validated exclusively on `/hubs/chat` via `?access_token=`. |
+| **4. Token Rotation & Dual-Proxy Rate-Limit Hardening** | Long-lived JWTs risk session theft, and stacking Azure's reverse proxy in front of Next.js `/api/v1/*` proxy can collapse all users onto one proxy IP in the rate limiter. | HMAC-SHA512 JWT + 64-byte cryptographic refresh token rotation (revoked on use) in `HttpOnly` cookies + `ForwardedHeaders` (`ForwardLimit = 2`) + IP rate limiters (`80/30s`, `15/60s` auth) + `SecurityHeadersMiddleware`. |
+| **5. Upstash TLS Redis (`rediss://`) & Async Email SSE** | Managed Upstash Redis requires TLS URI parsing (`rediss://user:pass@host:port`) that differs from local `host:port`, and SMTP latency shouldn't block order checkout. | Custom `ParseRedisConfiguration()` URI parser + 3-day TTL `BasketRedisStore` + Hangfire `EmailBackgroundJob` (3 retries) streaming `queued → sending → sent/failed` via .NET 10 `TypedResults.ServerSentEvents` + bounded `Channel<T>`. |
+| **6. Stripe PaymentIntents & Webhook Trust Boundaries** | Client-side totals can be tampered with, abandoned carts can leave stale Stripe intents, and unsigned webhook payloads could forge paid orders. | Server-side subtotal + shipping recomputation in `CreatePaymentIntent.cs` with `resource_missing` intent recovery + cryptographic `Stripe-Signature` validation (`EventUtility.ConstructEvent`) in `StripeWebhook.cs`. |
 
-### Checkout, Orders & Account
-| Checkout & Delivery (`/checkout`) | Orders History (`/orders`) |
-| :---: | :---: |
-| <img src="docs/assets/screenshots/checkout.png" alt="Checkout with Shipping, Delivery, Coupons, and Stripe" width="480" /> | <img src="docs/assets/screenshots/orders.png" alt="Order History and Tracking" width="480" /> |
+<details>
+<summary><strong>▸ Deep Dive 1: Stock Race Conditions & SQL Server <code>rowversion</code> Optimistic Concurrency</strong></summary>
 
-| Account & Saved Address (`/account`) | Mobile Responsive (`375x812`) |
-| :---: | :---: |
-| <img src="docs/assets/screenshots/account.png" alt="Account Profile and Saved Address" width="480" /> | <img src="docs/assets/screenshots/mobile-storefront.png" alt="Mobile Responsive Storefront" width="210" /> |
+When placing an order in [CreateOrder.cs](shopping-asp-main-main/api/Orders/Commands/CreateOrder.cs):
 
-### Admin Dashboard & Live Concierge
-| Admin Dashboard (`/admin`) | SignalR Live Concierge Chat |
-| :---: | :---: |
-| <img src="docs/assets/screenshots/admin-dashboard.png" alt="5-Tab Admin Dashboard" width="480" /> | <img src="docs/assets/screenshots/concierge-chat.png" alt="Real-Time SignalR Concierge Chat Widget" width="480" /> |
+- **Rowversion Concurrency Token ([Product.cs](shopping-asp-main-main/api/Products/Product.cs)):** `Product.Version` (`byte[]?`) is configured via `builder.Property(x => x.Version).IsRowVersion()`, mapping directly to SQL Server's auto-incrementing binary `rowversion` column.
+- **Tracked Load & Atomic Decrement:** `CreateOrder.Handler` loads all basket products as tracked EF Core entities, verifies `product.StockQuantity >= item.Quantity`, decrements `StockQuantity`, recomputes line totals and per-product `CouponCode` / `CouponDiscountPercent` discounts server-side, and commits both the `Order` insert and `Product` updates in one `SaveChangesAsync(ct)`.
+- **Conflict Guard:** If a concurrent checkout modified a product's `rowversion` first, SQL Server rejects the update and `CreateOrder.Handler` catches `DbUpdateConcurrencyException`, returning a clean `400 Bad Request` (*"Stock changed while placing your order. Please try again."*) without clearing the Redis basket or sending a false confirmation email.
 
-### Background Jobs & Infrastructure
-| Hangfire Background Jobs (`/hangfire`) | Health Check (`/health`) |
-| :---: | :---: |
-| <img src="docs/assets/screenshots/hangfire-dashboard.png" alt="Hangfire Background Jobs Dashboard" width="480" /> | <img src="docs/assets/screenshots/health-redis.png" alt="Database and Redis Health Check" width="480" /> |
+</details>
+
+<details>
+<summary><strong>▸ Deep Dive 2: PostgreSQL → Azure SQL Migration & Serverless <code>AutoPause</code> Resilience</strong></summary>
+
+Migrating CURATED from PostgreSQL to **Azure SQL Serverless Free Offer** ([Program.cs](shopping-asp-main-main/api/Program.cs), [HealthChecks.cs](shopping-asp-main-main/api/Shared/HealthChecks.cs)) solved three cloud constraints:
+
+1. **Provider Swap & Clean Baseline:** Replaced `Npgsql.EntityFrameworkCore.PostgreSQL` and `Hangfire.PostgreSql` with `Microsoft.EntityFrameworkCore.SqlServer` (`10.0.3`) and `Hangfire.SqlServer` (`1.8.25`), generated a clean SQL Server baseline migration (`20261206000219_InitialSqlServer`), and switched the health probe to `SqlServerHealthCheck` (`SELECT 1` with `ConnectTimeout = 5s`).
+2. **Serverless Wake-Up Resilience:** Configured EF Core `EnableRetryOnFailure(maxRetryCount: 5, maxRetryDelay: TimeSpan.FromSeconds(15))` and a `120s` startup command timeout on `db.Database.MigrateAsync()` so transient disconnects while Azure SQL resumes from `AutoPause` succeed automatically before `RoleSeeder` and `CatalogSeeder` execute.
+3. **Preserving Free vCore Seconds (`Hangfire__UseInMemory=true`):** Persistent Hangfire SQL Server storage polls the database every few seconds, preventing Azure SQL from ever auto-pausing. Setting `Hangfire__UseInMemory=true` on Azure Free Tier switches Hangfire to `InMemoryStorage` while keeping `Cron.Daily` token cleanup and `AdminDashboardAuthorizationFilter` enforced in Production.
+
+</details>
+
+<details>
+<summary><strong>▸ Deep Dive 3: Cross-Origin SignalR Concierge Auth Between Azure App Services</strong></summary>
+
+Live customer-to-admin concierge chat runs on SignalR (`/hubs/chat` in [ChatHub.cs](shopping-asp-main-main/api/Chat/ChatHub.cs)):
+
+- **The Cross-Origin Cookie Problem:** On Azure App Service, `curated-egypt-web.azurewebsites.net` and `curated-egypt-api.azurewebsites.net` are distinct hosts, so the browser cannot forward the storefront's `HttpOnly` `authToken` cookie directly to the API's WebSocket handshake.
+- **Server-Side Token Bridge ([hub-token/route.ts](shopping-asp-main-main/web/src/app/api/hub-token/route.ts) & [useChatHub.ts](shopping-asp-main-main/web/src/chat/useChatHub.ts)):** Next.js reads `authToken` server-side with `Cache-Control: no-store` and supplies it through SignalR's `accessTokenFactory`. On the backend, `JwtBearerEvents.OnMessageReceived` ([Program.cs](shopping-asp-main-main/api/Program.cs)) accepts `?access_token=` **only** for `/hubs/chat`.
+- **Role-Scoped Room Routing:** On connect, every authenticated user joins `chat:{userId}`, and `Admin` users additionally join `chat:admins`. Messages persist to `ChatMessages` and fan out simultaneously to both the customer thread and all online admins, with server-enforced read tracking (`MarkAsRead`).
+
+</details>
+
+<details>
+<summary><strong>▸ Deep Dive 4: JWT + 64-Byte Refresh Token Rotation & Dual-Proxy Hardening</strong></summary>
+
+- **Cryptographic Rotation ([AuthHelpers.cs](shopping-asp-main-main/api/Account/AuthHelpers.cs) & [RefreshTokenEndpoint.cs](shopping-asp-main-main/api/Account/Commands/RefreshTokenEndpoint.cs)):** Access tokens use `HmacSha512Signature` with `ClockSkew = TimeSpan.Zero`. Refresh tokens use `RandomNumberGenerator.GetBytes(64)` stored in SQL Server (`RefreshTokens`) with a 7-day lifetime. Every call to `/api/v1/auth/refresh-token` marks the old token `RevokedOn = DateTime.UtcNow`, issues a fresh pair, and writes `HttpOnly`, `SameSite=Lax`, `Secure` (on HTTPS) cookies.
+- **Next.js Server-Side Proxy ([api/v1/[...path]/route.ts](shopping-asp-main-main/web/src/app/api/v1/%5B...path%5D/route.ts)):** Forwards all REST calls to `API_ORIGIN`, strips hop-by-hop headers, preserves multi-value `Set-Cookie` headers (`getSetCookie()`), and forwards `X-Forwarded-For`, `X-Forwarded-Proto`, `X-Forwarded-Host`, and `X-Real-Ip`.
+- **Proxy-Aware Rate Limiting & Security Headers ([Program.cs](shopping-asp-main-main/api/Program.cs) & [SecurityHeadersMiddleware.cs](shopping-asp-main-main/api/Shared/SecurityHeadersMiddleware.cs)):** `ForwardedHeadersOptions` (`ForwardLimit = 2`) lets the fixed-window IP rate limiters (**80 req / 30s** global, **15 req / 60s** `"auth"` policy) track real client IPs behind Azure's front-end proxy and Next.js proxy, paired with `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, and CSP headers.
+
+</details>
+
+<details>
+<summary><strong>▸ Deep Dive 5: Upstash TLS Redis (<code>rediss://</code>) Cart & Native .NET 10 Email SSE Stream</strong></summary>
+
+- **Managed TLS Redis Support ([Program.cs](shopping-asp-main-main/api/Program.cs) & [CustomerBasket.cs](shopping-asp-main-main/api/Basket/CustomerBasket.cs)):** `ParseRedisConfiguration()` parses both Docker `redis:6379` strings and Upstash `rediss://default:<token>@<host>:6379` URIs (enabling SSL automatically, URL-unescaping credentials, and setting `AbortOnConnectFail = false` with `5000ms` connect/sync timeouts). `BasketRedisStore` stores serialized baskets with a **3-day TTL** and deletes the key once an order commits.
+- **Non-Blocking Email Pipeline & Live SSE ([EmailBackgroundJob.cs](shopping-asp-main-main/api/Emails/EmailBackgroundJob.cs), [EmailEventStream.cs](shopping-asp-main-main/api/Emails/EmailEventStream.cs), [StreamEmailEvents.cs](shopping-asp-main-main/api/Emails/Queries/StreamEmailEvents.cs)):** Order confirmations, verification codes, and payment alerts enqueue in Hangfire (`[AutomaticRetry(Attempts = 3, DelaysInSeconds = [10, 30, 60])]`). `EmailEventBroadcaster` fans out `queued → sending → sent | failed` status events across per-client bounded channels (`Channel.CreateBounded(100)`, `DropOldest`) streamed via .NET 10's native `TypedResults.ServerSentEvents(...)` to the live Admin Email Monitor and user toast notifications.
+
+</details>
+
+<details>
+<summary><strong>▸ Deep Dive 6: Stripe PaymentIntents, Webhook Verification & Server-Side Pricing</strong></summary>
+
+- **Tamper-Proof Intent Lifecycle ([CreatePaymentIntent.cs](shopping-asp-main-main/api/Checkout/Commands/CreatePaymentIntent.cs)):** Reads the user's basket from Redis, reloads authoritative `Product.NewPrice` and `DeliveryMethod.Price` from SQL Server (`AsNoTracking`), computes the exact cent amount server-side, and either creates or updates the Stripe `PaymentIntent` stored on the Redis basket—automatically recreating a fresh intent if Stripe responds with `resource_missing`.
+- **Verified Async Fulfillment ([StripeWebhook.cs](shopping-asp-main-main/api/Checkout/Commands/StripeWebhook.cs)):** Validates `Stripe-Signature` via `EventUtility.ConstructEvent(json, signature, webhookSecret)` before transitioning matching orders to `OrderStatus.PaymentReceived` (`payment_intent.succeeded`) or `OrderStatus.PaymentFailed` (`payment_intent.payment_failed`) and queueing transactional payment status emails via Hangfire.
+
+</details>
 
 ---
 
-## Key Features
+## Azure Cloud Deployment ($0/mo Free Architecture)
 
-- **Zero-setup auth & RBAC** — ASP.NET Core Identity, JWT + 64-byte Refresh Token rotation in `HttpOnly` cookies, and `Admin` / `Customer` role enforcement.
-- **Redis-backed shopping bag** — Persistent cart with instant quantity updates, item removal, and automatic TTL expiration.
-- **Real-time concierge & alerts** — SignalR live chat between customers and admins, plus Hangfire-queued email notifications streamed via SSE.
-- **5-tab Admin Dashboard** — Manage products (multi-image upload, variants, coupons), categories, user roles, live client chat, and email events at `/admin`.
-- **Checkout ready for production** — Shipping address management, delivery methods, coupon validation, order tracking (`/orders`), and optional Stripe PaymentIntents.
-- **Verified end-to-end** — 13 Playwright E2E tests covering Guest, Customer, Admin, and responsive desktop (`1280x800`) + mobile (`375x812`) viewports.
+CURATED is deployed on **Azure for Students** (or any Azure free-tier subscription) at **$0.00/month** with hard auto-pause guardrails so it never drains credits unexpectedly.
 
----
-
-## Architecture
+### Cloud Topology
 
 ```mermaid
-graph LR
-    User["Browser (Desktop / Mobile)"] -->|"HTTPS (TLS 1.2+)"| Web["curated-egypt-web (Next.js 15 Standalone, Node 22)"]
-    Web -->|"/api/v1/* & /images/* Proxy"| API["curated-egypt-api (ASP.NET Core 10, .NET 10)"]
-    User -->|"SignalR /hubs/chat + /api/hub-token"| API
-    API -->|"EF Core Retry Policy (TLS)"| SQL["Azure SQL Serverless (curateddb, GP_S_Gen5 Free Limit)"]
-    API -->|"rediss:// (TLS)"| Redis["Upstash Redis (Cart & Cache)"]
-    API --> Jobs["Hangfire (In-Memory on F1) + MailKit + Stripe"]
+flowchart LR
+    U[Browser / Mobile] -->|"HTTPS (TLS 1.2+)"| WEB["Azure App Service (Linux F1 Free)<br/>curated-egypt-web · Central India<br/>Next.js 15 Standalone + API Proxy"]
+    WEB -->|"/api/v1/* & /images/* Proxy"| API["Azure App Service (Linux F1 Free)<br/>curated-egypt-api · Central India<br/>.NET 10 VSA + Hangfire (In-Memory)"]
+    U -->|"SignalR /hubs/chat + /api/hub-token"| API
+    API -->|"EF Core Retry + rowversion"| SQL[("Azure SQL Serverless Free Offer<br/>curated-sql-in26 / curateddb<br/>GP_S_Gen5 · AutoPause 60m")]
+    API -->|"rediss:// (TLS)"| RDS[("Upstash Redis Free Tier<br/>Shopping Bags & Cache")]
+    API -.->|Optional| EXT["Stripe / MailKit SMTP"]
 ```
 
----
+### Azure Resources & Zero-Cost Guardrails (`curated-azure-rg`)
 
-## Azure Cloud Deployment (Detailed)
+| Resource | Region | SKU / Tier | Cost Protection & Security Settings | Monthly Cost |
+| :--- | :--- | :--- | :--- | :--- |
+| `curated-free-plan` | Central India | **F1 Free** (Linux) | Shared free Linux plan hosting both API and Web apps (`alwaysOn: false`) | **$0.00** |
+| `curated-egypt-api` | Central India | `DOTNETCORE\|10.0` (on `F1`) | `httpsOnly: true`, `minTlsVersion: 1.2`, `ftpsState: FtpsOnly`, Startup: `dotnet /home/site/wwwroot/api.dll`, Port `8080` | **$0.00** |
+| `curated-egypt-web` | Central India | `NODE\|22-lts` (on `F1`) | `httpsOnly: true`, `minTlsVersion: 1.2`, `ftpsState: FtpsOnly`, Startup: `node /home/site/wwwroot/server.js`, Port `8080` | **$0.00** |
+| `curated-sql-in26` / `curateddb` | Central India | **SQL Free Offer** (`GP_S_Gen5`) | `useFreeLimit: true` (`0.5–1` vCore, `32 GB` max), `freeLimitExhaustionBehavior: AutoPause`, `autoPauseDelay: 60`, Firewall: `AllowAzureServices` (`0.0.0.0`) | **$0.00** |
+| Upstash Redis | External | **Free Tier** | TLS `rediss://` connection for persistent 3-day shopping bags | **$0.00** |
 
-The live deployment runs **100% on zero-cost tiers** inside a single Azure Resource Group (`curated-azure-rg`, region `centralindia`) paired with Upstash Redis.
+> **Why all Azure resources live in `Central India`:** Co-locating both Linux App Services (`curated-egypt-web` and `curated-egypt-api`) on one shared `F1 Free` plan alongside `curated-sql-in26` minimizes API ↔ SQL query latency while keeping total Azure spend strictly **$0.00/month**.
 
-### 1. Provisioned Azure Resources
+### Required Azure App Settings
 
-| Resource | Name | Type / Runtime | Tier / SKU | Key Configuration |
-|---|---|---|---|---|
-| **Resource Group** | `curated-azure-rg` | Azure Resource Group | — | Region: `Central India` (`centralindia`) |
-| **App Service Plan** | `curated-free-plan` | Linux App Service Plan | `F1` (Free) | Shared Linux plan hosting both API and Web apps (`alwaysOn: false`) |
-| **Backend Web App** | `curated-egypt-api` | Azure App Service (`app,linux`) | `DOTNETCORE\|10.0` | Startup: `dotnet /home/site/wwwroot/api.dll`, Port `8080`, `httpsOnly: true`, `minTlsVersion: 1.2`, `ftpsState: FtpsOnly` |
-| **Frontend Web App** | `curated-egypt-web` | Azure App Service (`app,linux`) | `NODE\|22-lts` | Startup: `node /home/site/wwwroot/server.js`, Port `8080`, `httpsOnly: true`, `minTlsVersion: 1.2`, `ftpsState: FtpsOnly` |
-| **SQL Logical Server** | `curated-sql-in26` | Azure SQL Server (`v12.0`) | — | FQDN: `curated-sql-in26.database.windows.net`, Firewall rule: `AllowAzureServices` (`0.0.0.0`–`0.0.0.0`) |
-| **SQL Database** | `curateddb` | Azure SQL Serverless | `GP_S_Gen5` (`useFreeLimit: true`) | `0.5–1` vCore, `32 GB` max size, `autoPauseDelay: 60` min, `freeLimitExhaustionBehavior: AutoPause` |
-| **External Cache** | Upstash Redis | Managed Redis | Free Tier | TLS (`rediss://`) connection for shopping bags and caching |
+<details>
+<summary><strong>▸ Backend App Settings (<code>curated-egypt-api</code>)</strong></summary>
 
-### 2. Engineering Changes Made for Azure
-
-- **PostgreSQL → Azure SQL (SQL Server) Migration:** Swapped `Npgsql.EntityFrameworkCore.PostgreSQL` and `Hangfire.PostgreSql` for `Microsoft.EntityFrameworkCore.SqlServer` (`10.0.3`) and `Hangfire.SqlServer` (`1.8.25`), generated a clean SQL Server baseline migration (`20261206000219_InitialSqlServer`), and replaced `PostgresHealthCheck` with `SqlServerHealthCheck` (`SELECT 1` with 5s timeout).
-- **Serverless AutoPause Resilience:** Enabled EF Core execution strategy retries (`EnableRetryOnFailure(maxRetryCount: 5, maxRetryDelay: 15s)`) in `api/Program.cs` and increased the startup migration command timeout (`120s`) so `db.Database.MigrateAsync()` and live requests survive cold resumes from Azure SQL `AutoPause`.
-- **AutoPause-Friendly Hangfire (`Hangfire__UseInMemory=true`):** Persistent Hangfire SQL storage polls the database continuously, which would prevent Azure SQL Serverless from pausing and exhaust monthly free vCore seconds. Setting `Hangfire__UseInMemory=true` switches Hangfire to `InMemoryStorage` on F1 while keeping `Cron.Daily` token cleanup and `AdminDashboardAuthorizationFilter` active in Production.
-- **Upstash Redis TLS URI Parser:** Added `ParseRedisConfiguration()` in `api/Program.cs` to natively parse `redis://` and `rediss://` connection URLs (SSL toggle, URL-unescaped username/password, `AbortOnConnectFail = false`, 5s connect/sync timeouts).
-- **Cross-Origin SignalR Auth Bridge (`/api/hub-token`):** Because `curated-egypt-web` and `curated-egypt-api` live on separate `*.azurewebsites.net` hosts, browser WebSocket/SignalR connections cannot automatically attach the storefront's `HttpOnly` cookie. Added `web/src/app/api/hub-token/route.ts` to read `authToken` server-side (`Cache-Control: no-store`) and supply it via `accessTokenFactory` in `web/src/chat/useChatHub.ts`, which `Program.cs` validates from `?access_token=` on `/hubs/chat`.
-- **Next.js Standalone Bundle & Server-Side API Proxy:** Enabled `output: "standalone"` in `web/next.config.ts` so `curated-egypt-web` deploys as a minimal self-contained `server.js` bundle without shipping full `node_modules`. All REST calls route through `web/src/app/api/v1/[...path]/route.ts` (`API_ORIGIN`) forwarding cookies, `Set-Cookie`, and `X-Forwarded-*` headers.
-- **Reverse Proxy & Production Hardening:** Configured `ForwardedHeaders` (`X-Forwarded-For`, `X-Forwarded-Proto`, `ForwardLimit = 2`) in `api/Program.cs` so the IP rate limiter (`80 req / 30s` global, `15 req / 60s` auth) tracks real client IPs behind Azure's front-end proxy. Production CORS is restricted to `Cors__AllowedOrigins__0`, and `Swagger__Enabled=true` exposes interactive API docs for the live demo.
-
-### 3. Azure App Service Environment Configuration
-
-#### Backend (`curated-egypt-api`)
-
-| App Setting | Azure Value / Format | Purpose |
-|---|---|---|
-| `ASPNETCORE_ENVIRONMENT` | `Production` | Enables production CORS, `AdminDashboardAuthorizationFilter`, and hardened cookies |
-| `ASPNETCORE_URLS` | `http://+:8080` | Binds Kestrel inside Linux App Service container |
-| `WEBSITES_PORT` | `8080` | Tells Azure App Service which port the app listens on |
-| `ConnectionStrings__DefaultConnection` | `Server=tcp:curated-sql-in26.database.windows.net,1433;Initial Catalog=curateddb;...` | Azure SQL Serverless connection string (with `Encrypt=True`) |
-| `ConnectionStrings__Redis` | `rediss://default:<token>@<host>.upstash.io:6379` | Upstash Redis TLS URI |
+| Setting | Azure Value / Format | Purpose |
+| :--- | :--- | :--- |
+| `ASPNETCORE_ENVIRONMENT` | `Production` | Enforces strict CORS, `AdminDashboardAuthorizationFilter`, and secure cookies |
+| `ASPNETCORE_URLS` / `WEBSITES_PORT` | `http://+:8080` / `8080` | Matches Azure Linux App Service container ingress port |
+| `ConnectionStrings__DefaultConnection` | `Server=tcp:curated-sql-in26.database.windows.net,1433;Initial Catalog=curateddb;...` | Azure SQL Serverless TLS connection string |
+| `ConnectionStrings__Redis` | `rediss://default:<token>@<host>.upstash.io:6379` | Upstash Redis TLS URI parsed by `ParseRedisConfiguration()` |
 | `Token__Secret` | `<64+ char random secret>` | HMAC-SHA512 JWT signing key |
 | `Token__Issuer` | `https://curated-egypt-api.azurewebsites.net` | JWT issuer validation |
-| `Cors__AllowedOrigins__0` | `https://curated-egypt-web.azurewebsites.net` | Allowed storefront origin with credentials |
-| `EmailSetting__BaseUrl` | `https://curated-egypt-web.azurewebsites.net` | Base URL for verification and password-reset links |
+| `Cors__AllowedOrigins__0` | `https://curated-egypt-web.azurewebsites.net` | Frontend CORS origin allowlist with credentials |
+| `EmailSetting__BaseUrl` | `https://curated-egypt-web.azurewebsites.net` | Base URL for email verification & password-reset links |
 | `Hangfire__UseInMemory` | `true` | Prevents background SQL polling from waking Azure SQL AutoPause |
-| `Swagger__Enabled` | `true` | Keeps `/swagger` accessible on the live portfolio demo |
+| `Swagger__Enabled` | `true` | Exposes `/swagger` and `/docs` on the live portfolio demo |
 
-#### Frontend (`curated-egypt-web`)
+</details>
 
-| App Setting | Azure Value | Purpose |
-|---|---|---|
-| `NODE_ENV` | `production` | Production Next.js runtime mode |
-| `HOSTNAME` | `0.0.0.0` | Listens on all container interfaces |
-| `PORT` | `8080` | Next.js standalone server port |
-| `WEBSITES_PORT` | `8080` | Azure App Service ingress port mapping |
-| `API_ORIGIN` | `https://curated-egypt-api.azurewebsites.net` | Server-side proxy target for `/api/v1/*` and `/images/*` |
-| `NEXT_PUBLIC_API_PUBLIC_URL` | `https://curated-egypt-api.azurewebsites.net` | Browser-side SignalR Hub origin (also set at `npm run build` time) |
+<details>
+<summary><strong>▸ Frontend App Settings (<code>curated-egypt-web</code>)</strong></summary>
 
-### 4. Reproducing the Azure Deployment via CLI
+| Setting | Azure Value | Purpose |
+| :--- | :--- | :--- |
+| `NODE_ENV` | `production` | Production Next.js standalone runtime |
+| `HOSTNAME` / `PORT` / `WEBSITES_PORT` | `0.0.0.0` / `8080` / `8080` | Binds Next.js standalone server to Azure Linux ingress port |
+| `API_ORIGIN` | `https://curated-egypt-api.azurewebsites.net` | Upstream target for `/api/v1/*`, `/api/v1/emails/stream`, and `/images/*` proxies |
+| `NEXT_PUBLIC_API_PUBLIC_URL` | `https://curated-egypt-api.azurewebsites.net` | Browser-side SignalR Hub URL (also inlined during `npm run build`) |
+
+</details>
+
+### Step-by-Step Azure Provisioning & OneDeploy Guide
 
 ```bash
-# 1. Create Resource Group & Free Linux App Service Plan
+# 1. Provision Resource Group, Azure SQL Server & Free-Offer Database (auto-pauses at $0 cap)
 az group create -n curated-azure-rg -l centralindia
-az appservice plan create -n curated-free-plan -g curated-azure-rg --is-linux --sku F1
-
-# 2. Provision Azure SQL Server + Free-Limit Serverless Database + Firewall
-az sql server create -n curated-sql-in26 -g curated-azure-rg -l centralindia \
-  -u <SQL_ADMIN_USER> -p "<SQL_STRONG_PASSWORD>"
+az sql server create -g curated-azure-rg -n curated-sql-in26 -l centralindia \
+  -u curatedadmin -p '<StrongPassword!>'
 az sql server firewall-rule create -g curated-azure-rg -s curated-sql-in26 \
   -n AllowAzureServices --start-ip-address 0.0.0.0 --end-ip-address 0.0.0.0
 az sql db create -g curated-azure-rg -s curated-sql-in26 -n curateddb \
@@ -198,28 +226,25 @@ az sql db create -g curated-azure-rg -s curated-sql-in26 -n curateddb \
   --capacity 1 --min-capacity 0.5 --auto-pause-delay 60 \
   --use-free-limit true --free-limit-exhaustion-behavior AutoPause
 
-# 3. Create Backend & Frontend Linux Web Apps (HTTPS-only)
+# 2. Provision Shared F1 Free Linux App Service Plan & Both Web Apps (HTTPS-only)
+az appservice plan create -g curated-azure-rg -n curated-free-plan -l centralindia --is-linux --sku F1
+
 az webapp create -g curated-azure-rg -p curated-free-plan -n curated-egypt-api --runtime "DOTNETCORE:10.0"
-az webapp create -g curated-azure-rg -p curated-free-plan -n curated-egypt-web --runtime "NODE:22-lts"
 az webapp update -g curated-azure-rg -n curated-egypt-api --https-only true
+az webapp config set -g curated-azure-rg -n curated-egypt-api --startup-file "dotnet /home/site/wwwroot/api.dll"
+
+az webapp create -g curated-azure-rg -p curated-free-plan -n curated-egypt-web --runtime "NODE:22-lts"
 az webapp update -g curated-azure-rg -n curated-egypt-web --https-only true
+az webapp config set -g curated-azure-rg -n curated-egypt-web --startup-file "node /home/site/wwwroot/server.js"
 
-# 4. Configure Startup Commands & App Settings (substitute real secrets)
-az webapp config set -g curated-azure-rg -n curated-egypt-api \
-  --startup-file "dotnet /home/site/wwwroot/api.dll"
-az webapp config set -g curated-azure-rg -n curated-egypt-web \
-  --startup-file "node /home/site/wwwroot/server.js"
-
+# 3. Configure App Settings (substitute real secrets)
 az webapp config appsettings set -g curated-azure-rg -n curated-egypt-api --settings \
-  ASPNETCORE_ENVIRONMENT=Production \
-  ASPNETCORE_URLS="http://+:8080" \
-  WEBSITES_PORT=8080 \
+  ASPNETCORE_ENVIRONMENT=Production ASPNETCORE_URLS="http://+:8080" WEBSITES_PORT=8080 \
   Token__Issuer="https://curated-egypt-api.azurewebsites.net" \
   Token__Secret="<YOUR_64_CHAR_SECRET>" \
   Cors__AllowedOrigins__0="https://curated-egypt-web.azurewebsites.net" \
   EmailSetting__BaseUrl="https://curated-egypt-web.azurewebsites.net" \
-  Hangfire__UseInMemory=true \
-  Swagger__Enabled=true \
+  Hangfire__UseInMemory=true Swagger__Enabled=true \
   ConnectionStrings__DefaultConnection="<YOUR_AZURE_SQL_CONNECTION_STRING>" \
   ConnectionStrings__Redis="<YOUR_UPSTASH_REDISS_URI>"
 
@@ -227,34 +252,232 @@ az webapp config appsettings set -g curated-azure-rg -n curated-egypt-web --sett
   NODE_ENV=production HOSTNAME=0.0.0.0 PORT=8080 WEBSITES_PORT=8080 \
   API_ORIGIN="https://curated-egypt-api.azurewebsites.net" \
   NEXT_PUBLIC_API_PUBLIC_URL="https://curated-egypt-api.azurewebsites.net"
+```
 
-# 5. Build & Zip-Deploy Backend (.NET 10)
-cd shopping-asp-main-main/api
-dotnet publish api.csproj -c Release -o ./publish /p:UseAppHost=false
-# Zip contents of ./publish -> api.zip, then:
-az webapp deploy -g curated-azure-rg -n curated-egypt-api --src-path api.zip --type zip
+#### Build & Deploy Backend (`.NET 10` → `OneDeploy`)
 
-# 6. Build & Zip-Deploy Frontend (Next.js 15 Standalone)
-cd ../web
+```bash
+dotnet publish shopping-asp-main-main/api/api.csproj -c Release -o ./artifacts/api /p:UseAppHost=false
+(cd ./artifacts/api && zip -rq ../curated-api.zip .)
+az webapp deploy -g curated-azure-rg -n curated-egypt-api \
+  --src-path ./artifacts/curated-api.zip --type zip --clean true --restart true
+```
+
+#### Build & Deploy Frontend (`Next.js 15 Standalone` → `OneDeploy`)
+
+```bash
+cd shopping-asp-main-main/web
+npm ci
+
+# NEXT_PUBLIC_* variables are inlined at build time by Next.js
 NEXT_PUBLIC_API_PUBLIC_URL="https://curated-egypt-api.azurewebsites.net" npm run build
-cp -r public .next/standalone/public
-cp -r .next/static .next/standalone/.next/static
-# Zip contents of .next/standalone -> web.zip, then:
-az webapp deploy -g curated-azure-rg -n curated-egypt-web --src-path web.zip --type zip
+
+# Assemble standalone package (server.js + .next/static + public)
+mkdir -p ../../artifacts/web
+cp -r .next/standalone/. ../../artifacts/web/
+cp -r .next/static ../../artifacts/web/.next/static
+cp -r public ../../artifacts/web/public
+(cd ../../artifacts/web && zip -rq ../curated-web.zip .)
+
+az webapp deploy -g curated-azure-rg -n curated-egypt-web \
+  --src-path ../../artifacts/curated-web.zip --type zip --clean true --restart true
+```
+
+> **Windows Tip:** When packaging ZIP archives from PowerShell on Windows, avoid `Compress-Archive` (which writes `\` entry separators that fail on Linux App Service). Use `tar.exe -a -c -f` or `.NET System.IO.Compression.ZipArchive` with `.Replace('\', '/')` entry paths.
+
+> **Alternative Self-Hosted Production Blueprint:** A Docker + automatic-HTTPS reverse proxy config is included at [`shopping-asp-main-main/Caddyfile`](shopping-asp-main-main/Caddyfile) and [`shopping-asp-main-main/docker-compose.yml`](shopping-asp-main-main/docker-compose.yml) for VPS deployments (Hetzner / DigitalOcean / EC2) with full SQL Server Hangfire persistence.
+
+---
+
+## The Problem & Why CURATED Exists
+
+Most open-source e-commerce demos stop at a CRUD product grid with `localStorage` carts and insecure client-calculated checkout totals:
+
+| Real-World E-Commerce Pain Point | How CURATED Solves It |
+| :--- | :--- |
+| **Inventory overselling under load** — Two shoppers buying the last piece simultaneously corrupt stock counts. | **SQL Server `rowversion` optimistic concurrency** on `Product.Version` detects concurrent stock changes at commit time and prevents negative stock. |
+| **Client-side price & coupon tampering** — Trusting basket subtotals or discount math sent from the browser exposes revenue leaks. | **100% server-side pricing & coupon computation** in both `CreatePaymentIntent` and `CreateOrder`, reading live prices, delivery fees, and product coupons straight from SQL Server. |
+| **Fragile sessions & exposed JWTs** — Storing tokens in `localStorage` leaves sessions vulnerable to XSS. | **HMAC-SHA512 JWT + 64-byte rotating refresh tokens** stored in `HttpOnly`, `SameSite=Lax` cookies behind a Next.js server-side API proxy. |
+| **Disconnected shopping support** — Customers leave checkout when they have sizing, shipping, or styling questions. | **Built-in SignalR Live Concierge Chat** connecting shoppers directly to the Admin Dashboard in real time with persisted history and read receipts. |
+| **Expensive cloud bills for full-stack demos** — Running SQL Server, Redis, .NET, and Next.js in the cloud typically costs $50+/mo. | **Engineered for $0/month on Azure Free Tier + Upstash Redis**, with AutoPause retries, In-Memory Hangfire toggle, and cross-origin SignalR auth bridge. |
+
+---
+
+## Who It's For (User Journeys)
+
+### 1. Guests & Luxury Shoppers
+- **Editorial browsing:** Explore curated luxury collections with category filtering, search, sorting, color/size variant selection, and verified product reviews.
+- **Persistent shopping bag:** Build a slide-over Redis shopping bag with instant quantity updates and 3-day automatic TTL persistence.
+
+### 2. Authenticated Customers
+- **Protected checkout:** Save a shipping address under `/account`, choose a delivery method, apply product coupon codes, pay via Stripe PaymentIntents, and track order history under `/orders`.
+- **Wishlist & live concierge:** Save favorites under `/favorites`, receive live email status toasts via SSE, and message store concierges directly through the real-time SignalR widget.
+
+### 3. Store Administrators
+- **5-Tab Admin Command Center (`/admin`):** Manage products (multi-image uploads, stock, color/size variants, product coupons), categories, user roles (`Admin` / `Customer`), live client concierge chats, and real-time Hangfire email delivery streams.
+- **Background Operations:** Inspect Hangfire jobs at `/hangfire` (Admin-only in Production) and monitor live SQL Server & Redis health at `/health`.
+
+### Order, Payment & Concierge Lifecycle
+
+```mermaid
+flowchart LR
+    A[Shopper Adds Variant to Redis Bag] --> B[POST /checkout/payment-intent]
+    B --> C[Server Computes Subtotal + Delivery & Creates/Updates Stripe Intent]
+    C --> D[POST /orders — Tracked Product Load]
+    D -->|rowversion Valid & Stock Available| E[Order Created + Stock Decremented + Redis Bag Cleared]
+    D -->|Concurrent Stock Conflict| F[DbUpdateConcurrencyException -> 400 Retry Prompt]
+    E --> G[Hangfire Enqueues Confirmation Email + SSE Broadcast]
+    G --> H[Stripe Webhook Verifies Signature]
+    H -->|payment_intent.succeeded| I[OrderStatus: PaymentReceived + Email]
+    H -->|payment_intent.payment_failed| J[OrderStatus: PaymentFailed + Email]
 ```
 
 ---
 
-## Other Deployment Options
+## Product Capabilities at a Glance
 
-| Method | Target | When to use |
-|---|---|---|
-| **Azure App Service (Free F1)** | Azure App Service (`F1`) + Azure SQL Serverless (`AutoPause`) + Upstash Redis | Zero-cost live portfolio demo (current live setup) |
-| **Docker Compose** | VPS (Hetzner / DigitalOcean / EC2) + Caddy (`Caddyfile`) or Nginx | Self-hosted production with persistent containers |
-| **Managed Containers** | Railway / Render / Fly.io (`api/Dockerfile` + `web/Dockerfile`) | Zero server maintenance |
-| **Local Dev** | `dotnet run` (`:5239`) + `npm run dev` (`:3000`) | Contributing and debugging |
+| Capability | What Users Experience | What Powers It Under the Hood |
+| :--- | :--- | :--- |
+| **Editorial Storefront** | Fast catalog browsing, filtering, variants (color/size), and responsive mobile UX | Next.js 15 App Router, `OutputCache("catalog")` (30s), TanStack Query, Tailwind CSS 4 |
+| **Redis Shopping Bag** | Instant slide-over cart drawer with live quantity edits & 3-day persistence | `BasketRedisStore` over `StackExchange.Redis` (`rediss://` TLS on Upstash) |
+| **Safe Checkout & Orders** | Shipping address, delivery tiers, coupon discounts, Stripe card payments, order tracking | SQL Server `rowversion`, `CreatePaymentIntent`, `StripeWebhook` signature verification |
+| **Live Concierge Chat** | Real-time customer ↔ admin messaging with persisted history & read receipts | SignalR Hub (`/hubs/chat`), `chat:{userId}` / `chat:admins` groups, `/api/hub-token` bridge |
+| **Live Email Tracking** | Instant toast & admin feed showing `queued → sending → sent/failed` delivery | Hangfire `EmailBackgroundJob` (MailKit, 3 retries) + .NET 10 `TypedResults.ServerSentEvents` |
+| **5-Tab Admin Center** | Catalog CRUD, multi-image upload, categories, RBAC roles, live chat & email monitor | Vertical Slice endpoints with `AdminOnly` policy & Next.js server-side proxy |
 
-### Local Development (Without Docker for App)
+---
+
+## Visual Tour
+
+### Storefront & Shopping Experience
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/assets/screenshots/storefront.png" alt="CURATED Desktop Storefront" width="430" />
+      <br /><sub><b>Desktop Storefront (<code>/</code>)</b> — Editorial hero, curated collections &amp; catalog grid</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/assets/screenshots/product-detail.png" alt="Product Detail with Color and Size Variants" width="430" />
+      <br /><sub><b>Product Detail (<code>/products/[id]</code>)</b> — Multi-image gallery, color/size variants, stock &amp; reviews</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/assets/screenshots/bag-drawer.png" alt="Slide-Over Redis Shopping Bag Drawer" width="430" />
+      <br /><sub><b>Redis Shopping Bag Drawer</b> — Persistent 3-day TTL cart with instant quantity controls</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/assets/screenshots/favorites.png" alt="Saved Wishlist Page" width="430" />
+      <br /><sub><b>Saved Wishlist (<code>/favorites</code>)</b> — Personal bookmarked luxury items synced to SQL Server</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/assets/screenshots/checkout.png" alt="Checkout with Shipping, Delivery, Coupons, and Stripe" width="430" />
+      <br /><sub><b>Checkout Flow (<code>/checkout</code>)</b> — Shipping address, delivery methods, coupon codes &amp; Stripe Elements</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/assets/screenshots/orders.png" alt="Order History and Tracking" width="430" />
+      <br /><sub><b>Orders History (<code>/orders</code>)</b> — Order timeline, line-item variants, totals &amp; payment status</sub>
+    </td>
+  </tr>
+</table>
+
+### Account, Admin & Infrastructure
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/assets/screenshots/account.png" alt="Account Profile and Saved Address" width="430" />
+      <br /><sub><b>Customer Account (<code>/account</code>)</b> — Profile management, saved shipping address &amp; password security</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/assets/screenshots/mobile-storefront.png" alt="Mobile Responsive Storefront" width="220" />
+      <br /><sub><b>Mobile Layout (<code>375×812</code>)</b> — Floating bottom nav &amp; zero horizontal overflow</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/assets/screenshots/admin-dashboard.png" alt="5-Tab Admin Dashboard" width="430" />
+      <br /><sub><b>5-Tab Admin Dashboard (<code>/admin</code>)</b> — Products, categories, RBAC users, live chat &amp; email stream</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/assets/screenshots/concierge-chat.png" alt="Real-Time SignalR Concierge Chat Widget" width="430" />
+      <br /><sub><b>SignalR Live Concierge</b> — Real-time customer ↔ admin chat authenticated via <code>/api/hub-token</code></sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/assets/screenshots/hangfire-dashboard.png" alt="Hangfire Background Jobs Dashboard" width="430" />
+      <br /><sub><b>Hangfire Dashboard (<code>/hangfire</code>)</b> — Email retries &amp; daily token/code cleanup (Admin-only in Prod)</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/assets/screenshots/health-redis.png" alt="Database and Redis Health Check" width="430" />
+      <br /><sub><b>Health Probe (<code>/health</code>)</b> — Live database reachability &amp; Redis ping telemetry</sub>
+    </td>
+  </tr>
+</table>
+
+---
+
+## Role-Based Access Control (RBAC)
+
+Roles (`Admin`, `Customer`) are embedded in HMAC-SHA512 JWT claims (`ClaimTypes.Role`), stored in `HttpOnly` cookies, and enforced across Minimal API endpoints (`.RequireAuthorization("AdminOnly")`), SignalR hub groups, and Hangfire's `AdminDashboardAuthorizationFilter`:
+
+| Role | Capabilities | Restricted From |
+| :--- | :--- | :--- |
+| **Guest** | Browse editorial storefront, filter/search products, view reviews, manage guest Redis bag, register/login | Placing orders, Stripe checkout, wishlist (`/favorites`), live concierge chat, `/orders`, `/account`, `/admin` |
+| **Customer** | Full Guest access + wishlist, product reviews, shipping address, coupon checkout, Stripe payments, order history, SignalR concierge chat | Product/category mutations, user role management, viewing other customers' chats, `/admin`, `/hangfire` (Prod) |
+| **Admin** | Full platform governance: 5-tab `/admin` dashboard, product/photo/coupon CRUD, categories, user role promotion, all customer concierge threads, live email SSE stream &amp; `/hangfire` | — |
+
+---
+
+## Architecture
+
+> For the complete directory tree, Vertical Slice CQRS contracts, concurrency internals, and Hangfire storage modes, see [ARCHITECTURE.md](ARCHITECTURE.md).
+
+```mermaid
+flowchart LR
+    B[Browser / React 19] -->|HttpOnly Cookies| WEB[Next.js 15 App Router + API Proxy]
+    WEB -->|/api/v1/* & /images/*| API[.NET 10 Vertical Slice API]
+    B -->|/hubs/chat + /api/hub-token| API
+    API -->|EF Core 10 + rowversion| DB[(SQL Server 2022 / Azure SQL)]
+    API -->|Basket + Cache| RD[(Redis 7 / Upstash TLS)]
+    API -->|Background & Webhooks| EXT[Hangfire + MailKit + Stripe]
+```
+
+- **Backend (`shopping-asp-main-main/api`)** uses **Feature-First Vertical Slice Architecture** across 10 self-contained feature folders (`Account`, `Basket`, `Categories`, `Chat`, `Checkout`, `Comments`, `Emails`, `Favorites`, `Orders`, `Products`) plus `Shared/` infrastructure, auto-registering Minimal API routes via `IEndpoint`.
+- **Frontend (`shopping-asp-main-main/web/src`)** mirrors the backend slices with dedicated feature folders (`account`, `admin`, `basket`, `categories`, `chat`, `checkout`, `comments`, `emails`, `favorites`, `orders`, `products`, `shared`) and Next.js server-side proxy routes under `app/api/`.
+
+---
+
+## Background Jobs & Real-Time Delivery
+
+### Hangfire Jobs (SQL Server Storage in Docker / In-Memory on Azure F1)
+
+| Job ID / Method | Schedule / Trigger | Purpose |
+| :--- | :--- | :--- |
+| `EmailBackgroundJob.SendAsync` | Fire-and-forget (`3` retries: `10s`, `30s`, `60s`) | Sends verification, password-reset, order, and Stripe payment emails via MailKit and publishes live SSE status events |
+| `cleanup-expired-refresh-tokens` | `Cron.Daily` | Set-based `ExecuteDeleteAsync` purging refresh tokens expired or revoked > 30 days ago |
+| `cleanup-expired-verification-codes` | `Cron.Daily` | Set-based `ExecuteUpdateAsync` clearing 6-digit email verification codes past their 20-minute window |
+
+---
+
+## Quick Start (Local Docker & Self-Hosted)
+
+> **Prerequisite:** [Docker Desktop](https://www.docker.com/products/docker-desktop/) running locally.
+
+### 1. Full 4-Service Docker Stack (SQL Server 2022 + Redis 7 + API + Web)
+
+```bash
+git clone https://github.com/ahmed-Basal/CURATED.git
+cd CURATED/shopping-asp-main-main
+docker compose up -d --build
+# -> Storefront: http://localhost:3002 | API Docs: http://localhost:8081/swagger
+```
+
+### 2. Local Development (Without Docker for App)
 
 Start SQL Server (`localhost:1433`) and Redis (`localhost:6379`), then run:
 
@@ -269,36 +492,47 @@ npm install
 npm run dev
 ```
 
----
+### Local Services & Seeded Accounts (`RoleSeeder`)
 
-## Configuration
+| Service | Docker URL | Local Dev URL | Notes |
+| :--- | :--- | :--- | :--- |
+| **Storefront (Next.js 15)** | `http://localhost:3002` | `http://localhost:3000` | Server-side `/api/v1/*` proxy |
+| **API & Swagger UI** | `http://localhost:8081/swagger` | `http://localhost:5239/swagger` | Stoplight Elements at `/docs` |
+| **Hangfire Dashboard** | `http://localhost:8081/hangfire` | `http://localhost:5239/hangfire` | Open in Dev; Admin-only in Prod |
+| **Health Check** | `http://localhost:8081/health` | `http://localhost:5239/health` | SQL Server + Redis ping |
 
-| Variable | Default / Location | Purpose |
-|---|---|---|
-| `ConnectionStrings__DefaultConnection` | `Server=localhost,1433;Database=shopping_ecommerce;...` | SQL Server / Azure SQL connection string |
-| `ConnectionStrings__Redis` | `redis:6379` or `rediss://...` | Redis / Upstash TLS connection string |
-| `Token__Secret` | `api/appsettings.Development.json` | HMAC-SHA512 JWT signing key (**replace in production**) |
-| `API_ORIGIN` | `http://api:8080` (Docker) / `http://localhost:5239` (local) | Next.js server-side API proxy target |
-| `NEXT_PUBLIC_API_PUBLIC_URL` | `http://localhost:8081` | Browser-side SignalR Hub URL |
-| `Hangfire__UseInMemory` | `false` (`true` on Azure Free Tier) | Runs Hangfire in memory instead of SQL Server storage |
-| `Swagger__Enabled` | `false` outside Development | Toggles `/swagger` in non-Development environments |
-| `StripeSettings__*` | Empty in dev | Optional Stripe keys for PaymentIntent & webhooks |
-
-> **Production Note:** Replace `Token__Secret` and `MSSQL_SA_PASSWORD` (for Docker) with strong secrets, set `ASPNETCORE_ENVIRONMENT=Production`, and configure `Cors__AllowedOrigins__0` to your storefront origin. `ForwardedHeaders` is pre-configured in `api/Program.cs` so the rate limiter (`80 req / 30s`) tracks real client IPs behind reverse proxies.
+| Role | Email | Password | Access |
+| :--- | :--- | :--- | :--- |
+| **Admin** | `admin@shopping.com` | `Admin@123456` | Full `/admin` dashboard, catalog, users, live chat, email stream, `/hangfire` |
+| **Customer** | `customer@shopping.com` | `Customer@123456` | Storefront, wishlist, reviews, Redis bag, checkout, orders, concierge chat |
 
 ---
 
-## End-to-End Tests (Playwright)
+## Testing & Verification
 
 ```bash
+# Full-stack Playwright E2E suite (13 tests across Guest, Customer, Admin, Desktop & Mobile)
 cd shopping-asp-main-main/web
 npx playwright test --reporter=list
+
+# Frontend TypeScript & production build verification
+cd shopping-asp-main-main/web
+npx tsc --noEmit && npm run lint && npm run build
+
+# Backend .NET 10 release build verification
+dotnet build shopping-asp-main-main/api/api.csproj --configuration Release
 ```
 
-Runs 13 automated browser tests across **Guest**, **Customer**, and **Admin** roles, verifying storefront discovery, auth/RBAC, checkout, admin tabs, and zero horizontal overflow on desktop & mobile.
+The Playwright suite (`e2e/full-site.spec.ts`) verifies storefront discovery, variant selection, Redis bag mutations, auth/RBAC enforcement, checkout flow, 5-tab Admin operations, and zero horizontal overflow across desktop (`1280×800`) and mobile (`375×812`) viewports.
 
 ---
 
 ## Author
 
 Built by **[Ahmed Bassal](https://github.com/ahmed-Basal)**.
+
+---
+
+## Star History
+
+[![Star History Chart](https://api.star-history.com/svg?repos=ahmed-Basal/CURATED&type=Date)](https://star-history.com/#ahmed-Basal/CURATED&Date)
