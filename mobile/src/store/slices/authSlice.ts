@@ -58,6 +58,8 @@ export const selectCurrentUser = (state: { auth: AuthState }) => state.auth.user
 export const selectAuthHydrated = (state: { auth: AuthState }) => state.auth.hydrated;
 export const selectIsAuthenticated = (state: { auth: AuthState }) =>
   Boolean(state.auth.accessToken && state.auth.user);
+export const selectIsHydratingSession = (state: { auth: AuthState }) =>
+  !state.auth.hydrated || Boolean(state.auth.accessToken && !state.auth.user);
 export const selectIsAdmin = (state: { auth: AuthState }) =>
   Boolean(state.auth.user?.roles?.some((r) => r.toLowerCase() === "admin"));
 

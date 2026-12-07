@@ -21,7 +21,10 @@ import {
   useUpsertBasketItemMutation,
 } from "@/store/api/curatedApi";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { selectIsAuthenticated } from "@/store/slices/authSlice";
+import {
+  selectIsAuthenticated,
+  selectIsHydratingSession,
+} from "@/store/slices/authSlice";
 import { openBagDrawer, showToast } from "@/store/slices/uiSlice";
 import { colors, fonts, radii, spacing } from "@/theme/tokens";
 
@@ -29,6 +32,7 @@ export default function FavoritesScreen() {
   const router = useRouter();
   const dispatch = useAppDispatch();
   const isAuthenticated = useAppSelector(selectIsAuthenticated);
+  const isHydrating = useAppSelector(selectIsHydratingSession);
 
   const { data: favorites = [], isLoading, refetch, isFetching } = useGetFavoritesQuery(
     undefined,
@@ -69,7 +73,11 @@ export default function FavoritesScreen() {
     <SafeAreaView style={styles.safe} edges={["top"]}>
       <AppHeader />
 
-      {!isAuthenticated ? (
+      {isHydrating ? (
+        <View style={styles.emptyBox}>
+          <ActivityIndicator size="large" color={colors.inkPrimary} />
+        </View>
+      ) : !isAuthenticated ? (
         <View style={styles.emptyBox}>
           <Heart size={36} color={colors.taupe} />
           <Text style={styles.emptyTitle}>Saved Wishlist</Text>

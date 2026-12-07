@@ -229,20 +229,26 @@ export default function AdminDashboardScreen() {
       formData.append("CouponDiscountPercent", prodCouponPercent.trim() || "0");
     }
 
-    if (editingProductId === null) {
-      pickedPhotos.forEach((p) => {
-        formData.append("Photos", {
-          uri: p.uri,
-          name: p.name,
-          type: p.type,
+    const appendFile = async (field: string, photo: PickedPhoto) => {
+      if (Platform.OS === "web") {
+        const resp = await fetch(photo.uri);
+        const blob = await resp.blob();
+        formData.append(field, blob, photo.name);
+      } else {
+        formData.append(field, {
+          uri: photo.uri,
+          name: photo.name,
+          type: photo.type,
         } as unknown as Blob);
-      });
+      }
+    };
+
+    if (editingProductId === null) {
+      for (const p of pickedPhotos) {
+        await appendFile("Photos", p);
+      }
     } else if (pickedPhotos[0]) {
-      formData.append("Photo", {
-        uri: pickedPhotos[0].uri,
-        name: pickedPhotos[0].name,
-        type: pickedPhotos[0].type,
-      } as unknown as Blob);
+      await appendFile("Photo", pickedPhotos[0]);
     }
 
     try {
@@ -473,6 +479,7 @@ export default function AdminDashboardScreen() {
                 placeholder="Editorial description"
                 placeholderTextColor={colors.inkMuted}
                 multiline
+                textAlignVertical="top"
                 style={[styles.input, { height: 76, paddingTop: 10 }]}
               />
               <View style={styles.row3}>
@@ -807,6 +814,7 @@ export default function AdminDashboardScreen() {
                 placeholder="Message body"
                 placeholderTextColor={colors.inkMuted}
                 multiline
+                textAlignVertical="top"
                 style={[styles.input, { height: 84, paddingTop: 10 }]}
               />
               <Pressable
@@ -898,6 +906,7 @@ const styles = StyleSheet.create({
   cardTitle: { fontFamily: fonts.editorialSemiBold, fontSize: 19, color: colors.inkPrimary },
   cancelLink: { fontFamily: fonts.sansSemiBold, fontSize: 12, color: colors.terracotta },
   input: {
+    minWidth: 0,
     backgroundColor: colors.white,
     borderWidth: 1,
     borderColor: colors.borderHairline,

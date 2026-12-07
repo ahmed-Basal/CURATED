@@ -29,8 +29,12 @@ export function AppHeader({ title, showBack }: AppHeaderProps) {
           </Pressable>
         ) : (
           <Pressable onPress={() => router.push("/")} hitSlop={6}>
-            <Text style={styles.brand}>CURATED</Text>
-            <Text style={styles.tagline}>ATELIER · GALLERY MINIMAL</Text>
+            <Text style={styles.brand} numberOfLines={1}>
+              CURATED
+            </Text>
+            <Text style={styles.tagline} numberOfLines={1}>
+              ATELIER · GALLERY MINIMAL
+            </Text>
           </Pressable>
         )}
       </View>
@@ -96,14 +100,14 @@ const styles = StyleSheet.create({
   },
   brand: {
     fontFamily: fonts.editorialSemiBold,
-    fontSize: 20,
-    letterSpacing: 3.5,
+    fontSize: 18,
+    letterSpacing: 2.2,
     color: colors.inkPrimary,
   },
   tagline: {
     fontFamily: fonts.sansSemiBold,
-    fontSize: 8.5,
-    letterSpacing: 1.8,
+    fontSize: 8,
+    letterSpacing: 1.3,
     color: colors.inkMuted,
     marginTop: 1,
   },

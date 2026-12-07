@@ -397,6 +397,7 @@ const styles = StyleSheet.create({
   },
   row2: { flexDirection: "row", gap: 10 },
   input: {
+    minWidth: 0,
     backgroundColor: colors.white,
     borderWidth: 1,
     borderColor: colors.borderHairline,

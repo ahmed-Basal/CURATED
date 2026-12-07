@@ -24,6 +24,7 @@ import {
   selectCurrentUser,
   selectIsAdmin,
   selectIsAuthenticated,
+  selectIsHydratingSession,
   selectRefreshToken,
 } from "@/store/slices/authSlice";
 import { showToast } from "@/store/slices/uiSlice";
@@ -34,6 +35,7 @@ export default function AccountScreen() {
   const dispatch = useAppDispatch();
 
   const isAuthenticated = useAppSelector(selectIsAuthenticated);
+  const isHydrating = useAppSelector(selectIsHydratingSession);
   const user = useAppSelector(selectCurrentUser);
   const isAdmin = useAppSelector(selectIsAdmin);
   const refreshToken = useAppSelector(selectRefreshToken);
@@ -115,7 +117,11 @@ export default function AccountScreen() {
     <SafeAreaView style={styles.safe} edges={["top"]}>
       <AppHeader />
 
-      {!isAuthenticated || !user ? (
+      {isHydrating ? (
+        <View style={styles.emptyBox}>
+          <ActivityIndicator size="large" color={colors.inkPrimary} />
+        </View>
+      ) : !isAuthenticated || !user ? (
         <View style={styles.emptyBox}>
           <User size={36} color={colors.taupe} />
           <Text style={styles.emptyTitle}>Client Account</Text>
@@ -355,6 +361,7 @@ const styles = StyleSheet.create({
   sectionTitle: { fontFamily: fonts.editorialSemiBold, fontSize: 18, color: colors.inkPrimary },
   row2: { flexDirection: "row", gap: 10 },
   input: {
+    minWidth: 0,
     backgroundColor: colors.white,
     borderWidth: 1,
     borderColor: colors.borderHairline,

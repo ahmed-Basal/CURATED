@@ -16,7 +16,10 @@ import { FloatingBottomNav } from "@/components/FloatingBottomNav";
 import { formatShortDate, formatUsd, resolveImageUrl } from "@/config/env";
 import { useGetMyOrdersQuery } from "@/store/api/curatedApi";
 import { useAppSelector } from "@/store/hooks";
-import { selectIsAuthenticated } from "@/store/slices/authSlice";
+import {
+  selectIsAuthenticated,
+  selectIsHydratingSession,
+} from "@/store/slices/authSlice";
 import { colors, fonts, radii, spacing } from "@/theme/tokens";
 
 function statusTone(status: string) {
@@ -33,6 +36,7 @@ function statusTone(status: string) {
 export default function OrdersScreen() {
   const router = useRouter();
   const isAuthenticated = useAppSelector(selectIsAuthenticated);
+  const isHydrating = useAppSelector(selectIsHydratingSession);
   const { data: orders = [], isLoading, isFetching, refetch } = useGetMyOrdersQuery(
     undefined,
     { skip: !isAuthenticated }
@@ -42,7 +46,11 @@ export default function OrdersScreen() {
     <SafeAreaView style={styles.safe} edges={["top"]}>
       <AppHeader />
 
-      {!isAuthenticated ? (
+      {isHydrating ? (
+        <View style={styles.emptyBox}>
+          <ActivityIndicator size="large" color={colors.inkPrimary} />
+        </View>
+      ) : !isAuthenticated ? (
         <View style={styles.emptyBox}>
           <Package size={36} color={colors.taupe} />
           <Text style={styles.emptyTitle}>Order History</Text>

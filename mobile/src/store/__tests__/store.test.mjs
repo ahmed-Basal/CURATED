@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { configureStore } from "@reduxjs/toolkit";
+import { buildQueryString, formatUsd } from "../../config/env.ts";
 import authReducer, {
   clearAuth,
   markHydrated,
   selectIsAdmin,
   selectIsAuthenticated,
+  selectIsHydratingSession,
   setCredentials,
   setUser,
 } from "../slices/authSlice.ts";
@@ -228,5 +230,40 @@ describe("CURATED Mobile Redux Store", () => {
       })
     );
     assert.equal(selectMessagesForConversation("cust-1")(store.getState())[0].isRead, true);
+  });
+
+  it("builds Hermes-safe query strings without URLSearchParams and tracks session hydration", () => {
+    const qs = buildQueryString({
+      search: "cashmere & wool",
+      categoryId: 3,
+      inStockOnly: "true",
+      sort: "",
+      brand: undefined,
+      pageNumber: 1,
+      pageSize: 8,
+    });
+    assert.equal(
+      qs,
+      "search=cashmere%20%26%20wool&categoryId=3&inStockOnly=true&pageNumber=1&pageSize=8"
+    );
+    assert.equal(formatUsd(180), "$180");
+    assert.equal(formatUsd(19.5), "$19.50");
+
+    const store = makeTestStore();
+    assert.equal(selectIsHydratingSession(store.getState()), true);
+    store.dispatch(markHydrated());
+    assert.equal(selectIsHydratingSession(store.getState()), false);
+    store.dispatch(setCredentials({ accessToken: "tok", refreshToken: "ref" }));
+    assert.equal(selectIsHydratingSession(store.getState()), true);
+    store.dispatch(
+      setUser({
+        id: "u1",
+        email: "c@curated.test",
+        userName: "c",
+        displayName: "Client",
+        roles: ["Customer"],
+      })
+    );
+    assert.equal(selectIsHydratingSession(store.getState()), false);
   });
 });

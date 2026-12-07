@@ -59,6 +59,7 @@ export default function StorefrontScreen() {
     data: paged,
     isLoading,
     isFetching,
+    isError,
     refetch,
   } = useGetProductsQuery({
     search: filters.search.trim() || undefined,
@@ -258,6 +259,16 @@ export default function StorefrontScreen() {
               <Text style={styles.loadingHint}>
                 Loading collection from Azure API…
               </Text>
+            </View>
+          ) : isError ? (
+            <View style={styles.centerBox}>
+              <Text style={styles.emptyTitle}>Could not reach CURATED API</Text>
+              <Text style={styles.loadingHint}>
+                Azure Free Tier may be waking from AutoPause (~20s).
+              </Text>
+              <Pressable onPress={() => void refetch()} style={styles.resetBtn}>
+                <Text style={styles.resetBtnText}>Tap to Retry</Text>
+              </Pressable>
             </View>
           ) : (
             <View style={styles.centerBox}>

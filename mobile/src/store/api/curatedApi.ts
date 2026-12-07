@@ -5,7 +5,7 @@ import {
   type FetchArgs,
   type FetchBaseQueryError,
 } from "@reduxjs/toolkit/query/react";
-import { API_BASE_URL } from "@/config/env";
+import { API_BASE_URL, buildQueryString } from "@/config/env";
 import { tokenStorage } from "@/services/secureStorage";
 import type {
   AddressDto,
@@ -316,15 +316,16 @@ export const curatedApi = createApi({
     getProducts: builder.query<PagedProducts, ProductQueryParams | void>({
       query: (params) => {
         const p = params ?? {};
-        const qs = new URLSearchParams();
-        if (p.search) qs.set("search", p.search);
-        if (p.categoryId) qs.set("categoryId", String(p.categoryId));
-        if (p.brand) qs.set("brand", p.brand);
-        if (p.inStockOnly) qs.set("inStockOnly", "true");
-        if (p.sort) qs.set("sort", p.sort);
-        qs.set("pageNumber", String(p.pageNumber ?? 1));
-        qs.set("pageSize", String(p.pageSize ?? 8));
-        return `/products?${qs.toString()}`;
+        const qs = buildQueryString({
+          search: p.search,
+          categoryId: p.categoryId,
+          brand: p.brand,
+          inStockOnly: p.inStockOnly ? "true" : undefined,
+          sort: p.sort,
+          pageNumber: p.pageNumber ?? 1,
+          pageSize: p.pageSize ?? 8,
+        });
+        return `/products?${qs}`;
       },
       providesTags: ["Products"],
     }),

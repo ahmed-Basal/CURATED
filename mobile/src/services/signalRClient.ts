@@ -26,6 +26,9 @@ class ChatHubService {
 
     const connection = new signalR.HubConnectionBuilder()
       .withUrl(SIGNALR_HUB_URL, {
+        // Exclude ServerSentEvents on React Native where EventSource is unavailable
+        transport:
+          signalR.HttpTransportType.WebSockets | signalR.HttpTransportType.LongPolling,
         accessTokenFactory: () => this.activeStore?.getState().auth.accessToken ?? "",
       })
       .withAutomaticReconnect([0, 2000, 5000, 10000])

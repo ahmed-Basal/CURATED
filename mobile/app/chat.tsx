@@ -181,6 +181,7 @@ export default function ConciergeChatScreen() {
             placeholderTextColor={colors.inkMuted}
             style={styles.input}
             multiline
+            textAlignVertical="top"
           />
           <Pressable
             onPress={handleSend}

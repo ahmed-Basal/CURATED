@@ -1,13 +1,13 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
-  Dimensions,
   Image,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -34,9 +34,8 @@ import {
 import { openBagDrawer, showToast } from "@/store/slices/uiSlice";
 import { colors, fonts, radii, spacing } from "@/theme/tokens";
 
-const SCREEN_WIDTH = Dimensions.get("window").width;
-
 export default function ProductDetailScreen() {
+  const { width: screenWidth } = useWindowDimensions();
   const { id } = useLocalSearchParams<{ id: string }>();
   const productId = Number(id);
   const router = useRouter();
@@ -206,7 +205,7 @@ export default function ProductDetailScreen() {
             pagingEnabled
             showsHorizontalScrollIndicator={false}
             onMomentumScrollEnd={(e) => {
-              const idx = Math.round(e.nativeEvent.contentOffset.x / SCREEN_WIDTH);
+              const idx = Math.round(e.nativeEvent.contentOffset.x / Math.max(1, screenWidth));
               setActivePhotoIndex(idx);
             }}
           >
@@ -214,7 +213,7 @@ export default function ProductDetailScreen() {
               <Image
                 key={`${uri}-${i}`}
                 source={{ uri }}
-                style={{ width: SCREEN_WIDTH, height: 340 }}
+                style={{ width: screenWidth, height: 340 }}
                 resizeMode="cover"
               />
             ))}
@@ -429,6 +428,7 @@ export default function ProductDetailScreen() {
                 placeholderTextColor={colors.inkMuted}
                 style={styles.commentInput}
                 multiline
+                textAlignVertical="top"
               />
               <Pressable
                 onPress={handlePostComment}
