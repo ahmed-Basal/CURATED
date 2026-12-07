@@ -22,6 +22,8 @@
   <a href="https://dotnet.microsoft.com/"><img src="https://img.shields.io/badge/.NET-10.0-512BD4?style=for-the-badge&logo=dotnet&logoColor=white" alt=".NET 10" /></a>
   <a href="https://nextjs.org/"><img src="https://img.shields.io/badge/Next.js-15.3-000000?style=for-the-badge&logo=next.js&logoColor=white" alt="Next.js 15.3" /></a>
   <a href="https://react.dev/"><img src="https://img.shields.io/badge/React-19.1-61DAFB?style=for-the-badge&logo=react&logoColor=black" alt="React 19.1" /></a>
+  <a href="https://reactnative.dev/"><img src="https://img.shields.io/badge/React_Native-Expo_58-61DAFB?style=for-the-badge&logo=react&logoColor=black" alt="React Native Expo" /></a>
+  <a href="https://redux-toolkit.js.org/"><img src="https://img.shields.io/badge/Redux_Toolkit-RTK_Query-764ABC?style=for-the-badge&logo=redux&logoColor=white" alt="Redux Toolkit & RTK Query" /></a>
   <a href="https://azure.microsoft.com/en-us/products/azure-sql/database"><img src="https://img.shields.io/badge/Azure_SQL-Serverless-CC2927?style=for-the-badge&logo=microsoftsqlserver&logoColor=white" alt="Azure SQL Serverless" /></a>
   <a href="https://upstash.com/"><img src="https://img.shields.io/badge/Redis-Upstash_TLS-DC382D?style=for-the-badge&logo=redis&logoColor=white" alt="Upstash Redis TLS" /></a>
   <img src="https://img.shields.io/badge/Playwright_E2E-13%2F13_Passing-2EAD33?style=for-the-badge&logo=playwright&logoColor=white" alt="Playwright 13/13 Passing" />
@@ -448,7 +450,8 @@ flowchart LR
 ```
 
 - **Backend (`shopping-asp-main-main/api`)** uses **Feature-First Vertical Slice Architecture** across 10 self-contained feature folders (`Account`, `Basket`, `Categories`, `Chat`, `Checkout`, `Comments`, `Emails`, `Favorites`, `Orders`, `Products`) plus `Shared/` infrastructure, auto-registering Minimal API routes via `IEndpoint`.
-- **Frontend (`shopping-asp-main-main/web/src`)** mirrors the backend slices with dedicated feature folders (`account`, `admin`, `basket`, `categories`, `chat`, `checkout`, `comments`, `emails`, `favorites`, `orders`, `products`, `shared`) and Next.js server-side proxy routes under `app/api/`.
+- **Web Frontend (`shopping-asp-main-main/web/src`)** mirrors the backend slices with dedicated feature folders (`account`, `admin`, `basket`, `categories`, `chat`, `checkout`, `comments`, `emails`, `favorites`, `orders`, `products`, `shared`) and Next.js server-side proxy routes under `app/api/`.
+- **Mobile App (`mobile/`)** is a full-parity **React Native + Expo Router** client matching the exact CURATED gallery-minimal editorial UI (`Bodoni Moda` + `Manrope`, dark pill `FloatingBottomNav`, slide-up Redis bag drawer) powered by **Redux Toolkit + RTK Query** (`baseQueryWithReauth` with mutex-guarded 401 refresh-token rotation), `expo-secure-store`, `expo-image-picker`, and real-time **SignalR** chat.
 
 ---
 
@@ -492,6 +495,17 @@ npm install
 npm run dev
 ```
 
+### 3. React Native Mobile App (Expo Go + Redux Toolkit)
+
+Runs directly against the live Azure API (`https://curated-egypt-api.azurewebsites.net`) out of the box — scan the QR code with **Expo Go** on iOS or Android:
+
+```bash
+cd mobile
+cp .env.example .env      # Defaults to live Azure API
+npm install
+npx expo start            # Scan QR in Expo Go, or press 'w' for Web
+```
+
 ### Local Services & Seeded Accounts (`RoleSeeder`)
 
 | Service | Docker URL | Local Dev URL | Notes |
@@ -518,6 +532,10 @@ npx playwright test --reporter=list
 # Frontend TypeScript & production build verification
 cd shopping-asp-main-main/web
 npx tsc --noEmit && npm run lint && npm run build
+
+# Mobile React Native TypeScript check & Redux Toolkit unit tests
+cd mobile
+npm run typecheck && npm test
 
 # Backend .NET 10 release build verification
 dotnet build shopping-asp-main-main/api/api.csproj --configuration Release

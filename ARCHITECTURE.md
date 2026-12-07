@@ -2,7 +2,8 @@
 
 > **Architecture Style:** Feature-First Vertical Slice Architecture (`api/<Feature>/Commands|Queries`) with lightweight CQRS (`ICommand<T>`, `IQuery<T>`, `Result<T>`)  
 > **Backend:** .NET 10 / ASP.NET Core Minimal APIs / EF Core 10 (SQL Server & Azure SQL Serverless) / StackExchange.Redis (Upstash TLS & Redis 7) / Hangfire / OutputCache / SignalR / Native .NET 10 SSE  
-> **Frontend:** Next.js 15.3 (App Router, Standalone) / React 19.1 / TypeScript / Tailwind CSS 4 / TanStack Query / Zustand / React Hook Form + Zod / Stripe Elements  
+> **Frontend (Web):** Next.js 15.3 (App Router, Standalone) / React 19.1 / TypeScript / Tailwind CSS 4 / TanStack Query / Zustand / React Hook Form + Zod / Stripe Elements  
+> **Frontend (Mobile):** React Native 0.88 (Expo SDK 58 + Expo Router) / TypeScript / Redux Toolkit + RTK Query (`baseQueryWithReauth`) / `expo-secure-store` / `expo-image-picker` / SignalR  
 > **Identity:** ASP.NET Core Identity + HMAC-SHA512 JWT + 64-Byte Rotating Refresh Tokens in `HttpOnly` Cookies (`SameSite=Lax`)  
 > **Cloud Deployment:** Zero-Cost Azure (`F1 Free` Linux App Services + Azure SQL Serverless Free Offer with `AutoPause` + Upstash Redis Free Tier)
 
@@ -14,6 +15,18 @@
 ├── README.md                                # Showcase overview, engineering deep dives & $0/mo Azure guide
 ├── ARCHITECTURE.md                          # This architectural blueprint
 ├── docs/assets/                             # Animated/static SVG/GIF logo & 12 desktop/mobile screenshots
+├── mobile/                                  # React Native (Expo Router) + Redux Toolkit Mobile App
+│   ├── app/                                 # File-based routes (index, products/[id], favorites, checkout,
+│   │                                        # orders/, account, chat, admin, auth/{login,register,activate,forgot-password})
+│   └── src/
+│       ├── config/env.ts                    # Azure/local API base URL, SignalR URL & image resolver
+│       ├── theme/tokens.ts                  # Exact CURATED design tokens (Bodoni Moda, Manrope, palette)
+│       ├── services/                        # secureStorage (expo-secure-store) & signalRClient (Redux-synced hub)
+│       ├── components/                      # AppHeader, EditorialHero, ProductCard, FloatingBottomNav, BagDrawerModal
+│       └── store/
+│           ├── api/curatedApi.ts            # RTK Query API with mutex-guarded 401 refresh-token rotation
+│           ├── slices/                      # authSlice, basketSlice, uiSlice, chatSlice
+│           └── __tests__/store.test.mjs     # Redux Toolkit store & selector unit tests
 └── shopping-asp-main-main/
     ├── docker-compose.yml                   # Local 4-service stack (SQL Server 2022, Redis 7, API, Web)
     ├── Caddyfile                            # Production reverse proxy config for VPS Docker deployments

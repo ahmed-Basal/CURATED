@@ -1,0 +1,42 @@
+{
+  "expo": {
+    "name": "CURATED",
+    "slug": "curated-mobile",
+    "scheme": "curated",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "backgroundColor": "#3E352B"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.curated.atelier"
+    },
+    "android": {
+      "package": "com.curated.atelier",
+      "adaptiveIcon": {
+        "backgroundColor": "#3E352B",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-font",
+      "expo-splash-screen"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
