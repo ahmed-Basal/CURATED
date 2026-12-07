@@ -1,5 +1,5 @@
 import React, { useEffect } from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Platform, StyleSheet, useWindowDimensions, View } from "react-native";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
@@ -26,6 +26,8 @@ import { colors } from "@/theme/tokens";
 void SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
+  const { width } = useWindowDimensions();
+  const isDesktopWeb = Platform.OS === "web" && width >= 540;
   const [fontsLoaded] = useFonts({
     BodoniModa_400Regular,
     BodoniModa_500Medium,
@@ -55,14 +57,18 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <BootstrapGate>
           <StatusBar style="dark" />
-          <Stack
-            screenOptions={{
-              headerShown: false,
-              contentStyle: { backgroundColor: colors.canvas },
-            }}
-          />
-          <BagDrawerModal />
-          <ToastBanner />
+          <View style={isDesktopWeb ? styles.desktopBackdrop : styles.fullRoot}>
+            <View style={isDesktopWeb ? styles.phoneFrame : styles.fullRoot}>
+              <Stack
+                screenOptions={{
+                  headerShown: false,
+                  contentStyle: { backgroundColor: colors.canvas },
+                }}
+              />
+              <BagDrawerModal />
+              <ToastBanner />
+            </View>
+          </View>
         </BootstrapGate>
       </SafeAreaProvider>
     </Provider>
@@ -75,5 +81,29 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: colors.canvas,
+  },
+  fullRoot: {
+    flex: 1,
+    backgroundColor: colors.canvas,
+  },
+  desktopBackdrop: {
+    flex: 1,
+    backgroundColor: colors.stone,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 16,
+  },
+  phoneFrame: {
+    flex: 1,
+    width: "100%",
+    maxWidth: 430,
+    backgroundColor: colors.canvas,
+    borderRadius: 28,
+    borderWidth: 1,
+    borderColor: colors.borderHover,
+    overflow: "hidden",
+    ...(Platform.OS === "web"
+      ? ({ boxShadow: "0 24px 60px rgba(26, 28, 30, 0.16)" } as object)
+      : {}),
   },
 });

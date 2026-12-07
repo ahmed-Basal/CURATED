@@ -49,6 +49,7 @@ CURATED is deployed live on **Microsoft Azure** using a **$0/month** cost-capped
 | Service | Live URL | Runtime & Tier |
 | :--- | :--- | :--- |
 | **Storefront (Next.js 15 Standalone + Proxy)** | https://curated-egypt-web.azurewebsites.net | Azure App Service Linux (`NODE\|22-lts`, **F1 Free**, Central India) |
+| **Mobile App Live Preview (React Native + Redux)** | https://curated-egypt-mobile.azurewebsites.net | Azure App Service Linux (`NODE\|22-lts`, **F1 Free**, Central India) |
 | **API Swagger & Stoplight Docs (.NET 10)** | https://curated-egypt-api.azurewebsites.net/swagger | Azure App Service Linux (`DOTNETCORE\|10.0`, **F1 Free**, Central India) |
 | **Live Health Check (SQL + Redis)** | https://curated-egypt-api.azurewebsites.net/health | Live `SqlServerHealthCheck` + `RedisHealthCheck` JSON probes |
 | **Database & Cache** | `curated-sql-in26` / `curateddb` + Upstash Redis | Azure SQL Serverless **Free Offer** (`GP_S_Gen5`, AutoPause 60m) + Upstash `rediss://` |
@@ -174,9 +175,10 @@ flowchart LR
 
 | Resource | Region | SKU / Tier | Cost Protection & Security Settings | Monthly Cost |
 | :--- | :--- | :--- | :--- | :--- |
-| `curated-free-plan` | Central India | **F1 Free** (Linux) | Shared free Linux plan hosting both API and Web apps (`alwaysOn: false`) | **$0.00** |
-| `curated-egypt-api` | Central India | `DOTNETCORE\|10.0` (on `F1`) | `httpsOnly: true`, `minTlsVersion: 1.2`, `ftpsState: FtpsOnly`, Startup: `dotnet /home/site/wwwroot/api.dll`, Port `8080` | **$0.00** |
+| `curated-free-plan` | Central India | **F1 Free** (Linux) | Shared free Linux plan hosting API, Web, and Mobile apps (`alwaysOn: false`) | **$0.00** |
+| `curated-egypt-api` | Central India | `DOTNETCORE\|10.0` (on `F1`) | `httpsOnly: true`, `minTlsVersion: 1.2`, `webSocketsEnabled: true`, `ftpsState: FtpsOnly`, Startup: `dotnet /home/site/wwwroot/api.dll`, Port `8080` | **$0.00** |
 | `curated-egypt-web` | Central India | `NODE\|22-lts` (on `F1`) | `httpsOnly: true`, `minTlsVersion: 1.2`, `ftpsState: FtpsOnly`, Startup: `node /home/site/wwwroot/server.js`, Port `8080` | **$0.00** |
+| `curated-egypt-mobile` | Central India | `NODE\|22-lts` (on `F1`) | `httpsOnly: true`, `minTlsVersion: 1.2`, `ftpsState: FtpsOnly`, Expo Web SPA (`serve-web.mjs`) with desktop phone frame, Port `8080` | **$0.00** |
 | `curated-sql-in26` / `curateddb` | Central India | **SQL Free Offer** (`GP_S_Gen5`) | `useFreeLimit: true` (`0.5–1` vCore, `32 GB` max), `freeLimitExhaustionBehavior: AutoPause`, `autoPauseDelay: 60`, Firewall: `AllowAzureServices` (`0.0.0.0`) | **$0.00** |
 | Upstash Redis | External | **Free Tier** | TLS `rediss://` connection for persistent 3-day shopping bags | **$0.00** |
 
@@ -195,7 +197,8 @@ flowchart LR
 | `ConnectionStrings__Redis` | `rediss://default:<token>@<host>.upstash.io:6379` | Upstash Redis TLS URI parsed by `ParseRedisConfiguration()` |
 | `Token__Secret` | `<64+ char random secret>` | HMAC-SHA512 JWT signing key |
 | `Token__Issuer` | `https://curated-egypt-api.azurewebsites.net` | JWT issuer validation |
-| `Cors__AllowedOrigins__0` | `https://curated-egypt-web.azurewebsites.net` | Frontend CORS origin allowlist with credentials |
+| `Cors__AllowedOrigins__0` | `https://curated-egypt-web.azurewebsites.net` | Next.js web storefront CORS origin with credentials |
+| `Cors__AllowedOrigins__1` | `https://curated-egypt-mobile.azurewebsites.net` | React Native Expo web mobile app CORS origin |
 | `EmailSetting__BaseUrl` | `https://curated-egypt-web.azurewebsites.net` | Base URL for email verification & password-reset links |
 | `Hangfire__UseInMemory` | `true` | Prevents background SQL polling from waking Azure SQL AutoPause |
 | `Swagger__Enabled` | `true` | Exposes `/swagger` and `/docs` on the live portfolio demo |

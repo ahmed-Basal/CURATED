@@ -135,6 +135,6 @@
 
 | Topology | Compute | Database & Cache | Best For |
 | :--- | :--- | :--- | :--- |
-| **Azure Free Tier (`$0/mo`)** | 2 Linux App Services (`F1 Free`, `curated-free-plan`, Central India) | Azure SQL Serverless Free Limit (`GP_S_Gen5`, AutoPause 60m) + Upstash Redis (`rediss://`) | Zero-cost live portfolio demo (current production demo) |
+| **Azure Free Tier (`$0/mo`)** | 3 Linux App Services (`curated-egypt-api`, `curated-egypt-web`, `curated-egypt-mobile` on shared `F1 Free` plan, Central India) | Azure SQL Serverless Free Limit (`GP_S_Gen5`, AutoPause 60m, Local backup) + Upstash Redis (`rediss://`) | Zero-cost live portfolio demo (current production demo) |
 | **Docker Compose + Caddy** | `api/Dockerfile` + `web/Dockerfile` + `Caddyfile` | SQL Server 2022 container + Redis 7 container | Self-hosted VPS production with persistent Hangfire SQL storage |
 | **Local Development** | `dotnet run` (`:5239`) + `npm run dev` (`:3000`) | Local SQL Server (`:1433`) + Redis (`:6379`) | Rapid feature iteration & Playwright E2E debugging |
