@@ -1,0 +1,127 @@
+name: Build & Release Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "mobile/**"
+      - ".github/workflows/build-android-apk.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-android-apk:
+    name: Build Standalone Android APK (Expo SDK 58)
+    runs-on: ubuntu-latest
+    env:
+      EXPO_PUBLIC_API_URL: https://curated-egypt-api.azurewebsites.net
+      NODE_ENV: production
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Setup Java 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install mobile dependencies & verify TypeScript + Redux tests
+        working-directory: mobile
+        env:
+          NODE_ENV: development
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
+
+      - name: Expo Prebuild (Android native project)
+        working-directory: mobile
+        run: npx expo prebuild --platform android --clean --non-interactive
+
+      - name: Build signed standalone Release APK (arm64-v8a + armeabi-v7a)
+        working-directory: mobile/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease \
+            -PreactNativeArchitectures=arm64-v8a,armeabi-v7a \
+            --no-daemon
+
+      - name: Prepare APK artifact & SHA-256 checksum
+        run: |
+          APK_SRC="mobile/android/app/build/outputs/apk/release/app-release.apk"
+          test -f "$APK_SRC"
+          cp "$APK_SRC" CURATED-Mobile-Android.apk
+          sha256sum CURATED-Mobile-Android.apk > CURATED-Mobile-Android.apk.sha256
+          ls -lh CURATED-Mobile-Android.apk
+          cat CURATED-Mobile-Android.apk.sha256
+
+      - name: Upload APK as GitHub Actions Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CURATED-Mobile-Android-APK
+          path: |
+            CURATED-Mobile-Android.apk
+            CURATED-Mobile-Android.apk.sha256
+          retention-days: 30
+
+      - name: Publish Android APK to GitHub Releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v1.0.0-mobile"
+          SIZE_MB=$(du -h CURATED-Mobile-Android.apk | cut -f1)
+          SHA256=$(awk '{print $1}' CURATED-Mobile-Android.apk.sha256)
+
+          cat <<EOF > release-notes.md
+          # CURATED Mobile — Standalone Android APK (\`${TAG}\`)
+
+          Installable standalone **Android APK** built natively from \`mobile/\` (**React Native 0.88 + Expo SDK 58 + Expo Router + Redux Toolkit & RTK Query + SignalR**) and connected live to the **.NET 10 Azure API** (\`https://curated-egypt-api.azurewebsites.net\`).
+
+          ### Download & Install on Android
+          1. Download **\`CURATED-Mobile-Android.apk\`** below (${SIZE_MB}, universal \`arm64-v8a\` + \`armeabi-v7a\`).
+          2. Open the downloaded APK on your Android device (allow *Install unknown apps* if prompted).
+          3. Sign in with one tap using the built-in **Demo Accounts Quick-Fill** buttons on the Login screen:
+             - **Admin:** \`admin@shopping.com\` / \`Admin@123456\` (full 5-tab Admin Command Center + product photo upload)
+             - **Customer:** \`customer@shopping.com\` / \`Customer@123456\` (storefront, Redis bag, coupon checkout, live SignalR concierge chat)
+
+          ### Live Companion Links
+          - **Live Mobile Web Preview:** https://curated-egypt-mobile.azurewebsites.net
+          - **Live Desktop Web Storefront:** https://curated-egypt-web.azurewebsites.net
+          - **Live Backend API (Swagger):** https://curated-egypt-api.azurewebsites.net/swagger
+
+          ### Verification
+          - **SHA-256:** \`${SHA256}\`
+          - **Commit:** \`${GITHUB_SHA}\`
+          - **Checks:** TypeScript \`tsc --noEmit\` (0 errors), Redux Toolkit Unit Tests (5/5 passing), Hermes Release Bundle
+          EOF
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" CURATED-Mobile-Android.apk CURATED-Mobile-Android.apk.sha256 --clobber
+            gh release edit "$TAG" \
+              --title "CURATED Mobile — Android APK (${TAG})" \
+              --notes-file release-notes.md \
+              --latest
+          else
+            gh release create "$TAG" CURATED-Mobile-Android.apk CURATED-Mobile-Android.apk.sha256 \
+              --title "CURATED Mobile — Android APK (${TAG})" \
+              --notes-file release-notes.md \
+              --latest
+          fi

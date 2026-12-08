@@ -33,7 +33,13 @@
       "expo-router",
       "expo-secure-store",
       "expo-font",
-      "expo-splash-screen"
+      "expo-splash-screen",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "CURATED uses photo library access so Admins can upload product imagery."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true
