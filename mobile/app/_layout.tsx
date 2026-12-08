@@ -17,6 +17,7 @@ import {
 } from "@expo-google-fonts/manrope";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { Provider } from "react-redux";
+import { AppErrorBoundary } from "@/components/AppErrorBoundary";
 import { BagDrawerModal } from "@/components/BagDrawerModal";
 import { BootstrapGate } from "@/components/BootstrapGate";
 import { ToastBanner } from "@/components/ToastBanner";
@@ -53,25 +54,27 @@ export default function RootLayout() {
   }
 
   return (
-    <Provider store={store}>
-      <SafeAreaProvider>
-        <BootstrapGate>
-          <StatusBar style="dark" />
-          <View style={isDesktopWeb ? styles.desktopBackdrop : styles.fullRoot}>
-            <View style={isDesktopWeb ? styles.phoneFrame : styles.fullRoot}>
-              <Stack
-                screenOptions={{
-                  headerShown: false,
-                  contentStyle: { backgroundColor: colors.canvas },
-                }}
-              />
-              <BagDrawerModal />
-              <ToastBanner />
+    <AppErrorBoundary>
+      <Provider store={store}>
+        <SafeAreaProvider>
+          <BootstrapGate>
+            <StatusBar style="dark" />
+            <View style={isDesktopWeb ? styles.desktopBackdrop : styles.fullRoot}>
+              <View style={isDesktopWeb ? styles.phoneFrame : styles.fullRoot}>
+                <Stack
+                  screenOptions={{
+                    headerShown: false,
+                    contentStyle: { backgroundColor: colors.canvas },
+                  }}
+                />
+                <BagDrawerModal />
+                <ToastBanner />
+              </View>
             </View>
-          </View>
-        </BootstrapGate>
-      </SafeAreaProvider>
-    </Provider>
+          </BootstrapGate>
+        </SafeAreaProvider>
+      </Provider>
+    </AppErrorBoundary>
   );
 }
 

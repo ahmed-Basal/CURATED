@@ -365,6 +365,7 @@ FodyWeavers.xsd
 # Next.js, Expo & Playwright
 .next/
 .expo/
+.e2e-shots/
 dist/
 web-build/
 playwright-report/

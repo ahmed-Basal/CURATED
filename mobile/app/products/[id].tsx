@@ -15,6 +15,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Heart, Minus, Plus, Send, ShoppingBag, Tag, Trash2 } from "lucide-react-native";
 import { AppHeader } from "@/components/AppHeader";
 import { formatShortDate, formatUsd, resolveImageUrl } from "@/config/env";
+import { triggerNativeHaptic } from "@/services/nativeBridge";
 import {
   extractApiErrorMessage,
   useAddCommentMutation,
@@ -121,6 +122,7 @@ export default function ProductDetailScreen() {
         size: selectedSize,
         quantity,
       }).unwrap();
+      void triggerNativeHaptic("medium");
       dispatch(openBagDrawer());
     } catch (err) {
       dispatch(

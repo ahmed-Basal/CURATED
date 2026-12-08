@@ -1,7 +1,8 @@
-import React, { useMemo, useRef, useState } from "react";
+import React, { useCallback, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -79,6 +80,14 @@ export default function StorefrontScreen() {
     [favorites]
   );
 
+  const keyExtractor = useCallback((item: { id: number }) => String(item.id), []);
+  const renderProduct = useCallback(
+    ({ item }: { item: (typeof products)[number] }) => (
+      <ProductCard product={item} isFavorited={favoriteIds.has(item.id)} />
+    ),
+    [favoriteIds]
+  );
+
   const products = paged?.data ?? [];
   const totalCount = paged?.totalCount ?? 0;
   const totalPages = Math.max(1, Math.ceil(totalCount / (paged?.pageSize ?? 8)));
@@ -111,8 +120,12 @@ export default function StorefrontScreen() {
       <FlatList
         ref={listRef}
         data={products}
-        keyExtractor={(item) => String(item.id)}
+        keyExtractor={keyExtractor}
         numColumns={2}
+        initialNumToRender={6}
+        maxToRenderPerBatch={6}
+        windowSize={5}
+        removeClippedSubviews={Platform.OS === "android"}
         columnWrapperStyle={styles.gridRow}
         contentContainerStyle={styles.listContent}
         refreshControl={
@@ -249,9 +262,7 @@ export default function StorefrontScreen() {
             </View>
           </View>
         }
-        renderItem={({ item }) => (
-          <ProductCard product={item} isFavorited={favoriteIds.has(item.id)} />
-        )}
+        renderItem={renderProduct}
         ListEmptyComponent={
           isLoading ? (
             <View style={styles.centerBox}>

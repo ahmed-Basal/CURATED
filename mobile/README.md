@@ -7,9 +7,11 @@
 <p align="center">
   <a href="https://github.com/ahmed-Basal/CURATED/releases/latest/download/CURATED-Mobile-Android.apk"><img src="../docs/assets/badges/download-android-apk.svg" alt="Download Standalone Android APK" /></a>
   <a href="https://curated-egypt-mobile.azurewebsites.net"><img src="../docs/assets/badges/live-mobile-azure.svg" alt="Live Mobile Preview" /></a>
+  <a href="modules/curated-native-bridge"><img src="../docs/assets/badges/native-kotlin-swift.svg" alt="Native Modules Kotlin and Swift" /></a>
+  <a href="../.github/workflows/build-android-apk.yml"><img src="../docs/assets/badges/ci-multiplatform.svg" alt="CI/CD Android APK and iOS Swift" /></a>
   <img src="../docs/assets/badges/react-native-expo.svg" alt="React Native Expo 58" />
   <img src="../docs/assets/badges/redux-toolkit.svg" alt="Redux Toolkit" />
-  <img src="../docs/assets/badges/redux-tests.svg" alt="5/5 Redux Unit Tests" />
+  <img src="../docs/assets/badges/redux-tests.svg" alt="9/9 Mobile Unit Tests" />
 </p>
 
 ---
@@ -82,6 +84,8 @@ On desktop browsers, the app automatically renders inside a centered **430px pho
   - [`basketSlice.ts`](src/store/slices/basketSlice.ts) — Redis-synced shopping bag with memoized subtotal and product-scoped coupon discount selectors (`selectBasketDiscount`).
   - [`chatSlice.ts`](src/store/slices/chatSlice.ts) — Live SignalR hub status & deduplicated conversation threads connected via [`signalRClient.ts`](src/services/signalRClient.ts) (`WebSockets | LongPolling` for Hermes compatibility).
   - [`uiSlice.ts`](src/store/slices/uiSlice.ts) — Catalog filters, sort/pagination, bag drawer visibility, toasts, and email dispatch feed.
+- **Custom Kotlin & Swift Native Module ([`curated-native-bridge`](modules/curated-native-bridge)):** Native JSI bridge exposing hardware haptic feedback (`VibrationEffect` / `UIImpactFeedbackGenerator`), device telemetry (`Build` / `UIDevice`), and live reachability (`ConnectivityManager` / `NWPathMonitor`), with a safe Web fallback and live diagnostics card on `/account`.
+- **Resilience & Performance:** Root [`AppErrorBoundary`](src/components/AppErrorBoundary.tsx) with crash recovery + `React.memo` and tuned `FlatList` windowing (`initialNumToRender`, `removeClippedSubviews`).
 - **Hermes-Safe Mobile Hardening:** Zero `URLSearchParams.set()` crashes (pure `buildQueryString()`), safe `Intl.NumberFormat` fallback, reactive `useWindowDimensions()`, `textAlignVertical="top"` for Android multiline inputs, and cross-platform `expo-image-picker` `FormData` uploads.
 
 ---
@@ -100,7 +104,7 @@ npx expo start            # Scan QR in Expo Go, or press 'w' for Web
 ```bash
 cd mobile
 npm run typecheck         # TypeScript strict check (0 errors)
-npm test                  # 5/5 Redux Toolkit unit tests
+npm test                  # 9/9 Redux Toolkit & Native Bridge unit tests
 node e2e/live-roles-audit.mjs   # Full 3-role (Guest/Customer/Admin) live Playwright audit
 ```
 

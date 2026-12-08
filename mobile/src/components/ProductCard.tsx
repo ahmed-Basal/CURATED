@@ -3,6 +3,7 @@ import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from "rea
 import { useRouter } from "expo-router";
 import { Heart, Plus } from "lucide-react-native";
 import { formatUsd, resolveImageUrl } from "@/config/env";
+import { triggerNativeHaptic } from "@/services/nativeBridge";
 import {
   extractApiErrorMessage,
   useToggleFavoriteMutation,
@@ -19,7 +20,7 @@ interface ProductCardProps {
   isFavorited: boolean;
 }
 
-export function ProductCard({ product, isFavorited }: ProductCardProps) {
+function ProductCardComponent({ product, isFavorited }: ProductCardProps) {
   const router = useRouter();
   const dispatch = useAppDispatch();
   const isAuthenticated = useAppSelector(selectIsAuthenticated);
@@ -37,6 +38,7 @@ export function ProductCard({ product, isFavorited }: ProductCardProps) {
     }
     try {
       const res = await toggleFav(product.id).unwrap();
+      void triggerNativeHaptic("light");
       dispatch(
         showToast({
           message: res.isFavorited ? "Saved to wishlist" : "Removed from wishlist",
@@ -65,6 +67,7 @@ export function ProductCard({ product, isFavorited }: ProductCardProps) {
         size: product.sizes[0] ?? null,
         quantity: 1,
       }).unwrap();
+      void triggerNativeHaptic("medium");
       dispatch(openBagDrawer());
     } catch (err) {
       dispatch(
@@ -167,6 +170,8 @@ export function ProductCard({ product, isFavorited }: ProductCardProps) {
     </View>
   );
 }
+
+export const ProductCard = React.memo(ProductCardComponent);
 
 const styles = StyleSheet.create({
   card: {

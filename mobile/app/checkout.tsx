@@ -15,6 +15,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Check, Lock, Tag, Truck } from "lucide-react-native";
 import { AppHeader } from "@/components/AppHeader";
 import { formatUsd } from "@/config/env";
+import { triggerNativeHaptic } from "@/services/nativeBridge";
 import {
   extractApiErrorMessage,
   useCreateOrderMutation,
@@ -118,9 +119,11 @@ export default function CheckoutScreen() {
         dispatch(showToast({ message: res.message || `Applied ${res.code}`, tone: "success" }));
       } else {
         dispatch(setAppliedCoupon(null));
+        void triggerNativeHaptic("error");
         dispatch(showToast({ message: res.message || "Invalid coupon", tone: "error" }));
       }
     } catch (err) {
+      void triggerNativeHaptic("error");
       dispatch(
         showToast({
           message: extractApiErrorMessage(err, "Coupon validation failed."),
@@ -170,6 +173,7 @@ export default function CheckoutScreen() {
         },
       }).unwrap();
 
+      void triggerNativeHaptic("success");
       dispatch(
         showToast({
           message: `Order #${created.id} confirmed!`,
@@ -178,6 +182,7 @@ export default function CheckoutScreen() {
       );
       router.replace(`/orders/${created.id}`);
     } catch (err) {
+      void triggerNativeHaptic("error");
       setErrorMsg(extractApiErrorMessage(err, "Could not place order."));
     }
   };

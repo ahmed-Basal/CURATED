@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - "mobile/**"
+      - "!mobile/**/*.md"
       - ".github/workflows/build-android-apk.yml"
 
 permissions:
@@ -17,7 +18,7 @@ concurrency:
 
 jobs:
   build-android-apk:
-    name: Build Standalone Android APK (Expo SDK 58)
+    name: Build Standalone Android APK (Expo SDK 58 + Kotlin Native)
     runs-on: ubuntu-latest
     env:
       EXPO_PUBLIC_API_URL: https://curated-egypt-api.azurewebsites.net
@@ -43,7 +44,7 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Install mobile dependencies & verify TypeScript + Redux tests
+      - name: Install mobile dependencies & verify TypeScript + Unit tests
         working-directory: mobile
         env:
           NODE_ENV: development
@@ -51,6 +52,12 @@ jobs:
           npm ci
           npm run typecheck
           npm test
+
+      - name: Verify Expo Android autolinking discovers CuratedNativeBridge (Kotlin)
+        working-directory: mobile
+        run: |
+          AUTOLINK=$(npx expo-modules-autolinking search --platform android --json)
+          echo "$AUTOLINK" | grep -q "curated-native-bridge"
 
       - name: Expo Prebuild (Android native project)
         working-directory: mobile
@@ -93,7 +100,7 @@ jobs:
           cat <<EOF > release-notes.md
           # CURATED Mobile — Standalone Android APK (\`${TAG}\`)
 
-          Installable standalone **Android APK** built natively from \`mobile/\` (**React Native 0.88 + Expo SDK 58 + Expo Router + Redux Toolkit & RTK Query + SignalR**) and connected live to the **.NET 10 Azure API** (\`https://curated-egypt-api.azurewebsites.net\`).
+          Installable standalone **Android APK** built natively from \`mobile/\` (**React Native 0.88 + Expo SDK 58 + Expo Router + Redux Toolkit & RTK Query + SignalR + Custom Kotlin Native Module**) and connected live to the **.NET 10 Azure API** (\`https://curated-egypt-api.azurewebsites.net\`).
 
           ### Download & Install on Android
           1. Download **\`CURATED-Mobile-Android.apk\`** below (${SIZE_MB}, universal \`arm64-v8a\` + \`armeabi-v7a\`).
@@ -101,6 +108,10 @@ jobs:
           3. Sign in with one tap using the built-in **Demo Accounts Quick-Fill** buttons on the Login screen:
              - **Admin:** \`admin@shopping.com\` / \`Admin@123456\` (full 5-tab Admin Command Center + product photo upload)
              - **Customer:** \`customer@shopping.com\` / \`Customer@123456\` (storefront, Redis bag, coupon checkout, live SignalR concierge chat)
+
+          ### Native Bridge & Resilience
+          - **Kotlin Native Module (\`CuratedNativeBridgeModule.kt\`):** Compiled directly into this APK via Expo Modules JSI for hardware haptic feedback, device telemetry, and \`ConnectivityManager\` reachability.
+          - **Global \`AppErrorBoundary\` & Memoized \`FlatList\`:** Production crash recovery and tuned scrolling performance.
 
           ### Live Companion Links
           - **Live Mobile Web Preview:** https://curated-egypt-mobile.azurewebsites.net
@@ -110,7 +121,7 @@ jobs:
           ### Verification
           - **SHA-256:** \`${SHA256}\`
           - **Commit:** \`${GITHUB_SHA}\`
-          - **Checks:** TypeScript \`tsc --noEmit\` (0 errors), Redux Toolkit Unit Tests (5/5 passing), Hermes Release Bundle
+          - **Checks:** TypeScript \`tsc --noEmit\` (0 errors), Redux + Native Bridge Unit Tests (9/9 passing), Hermes Release Bundle
           EOF
 
           if gh release view "$TAG" >/dev/null 2>&1; then
@@ -125,3 +136,43 @@ jobs:
               --notes-file release-notes.md \
               --latest
           fi
+
+  verify-ios-swift-native:
+    name: Verify iOS Swift Native Module (macOS Xcode)
+    runs-on: macos-latest
+    env:
+      EXPO_PUBLIC_API_URL: https://curated-egypt-api.azurewebsites.net
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Install dependencies & verify Expo Apple autolinking
+        working-directory: mobile
+        run: |
+          npm ci
+          AUTOLINK=$(npx expo-modules-autolinking search --platform apple --json)
+          echo "$AUTOLINK" | grep -q "curated-native-bridge"
+
+      - name: Expo Prebuild (iOS native project)
+        working-directory: mobile
+        run: npx expo prebuild --platform ios --clean --non-interactive
+
+      - name: Install CocoaPods & compile CuratedNativeBridge Swift module
+        working-directory: mobile/ios
+        run: |
+          pod install
+          xcodebuild \
+            -project Pods/Pods.xcodeproj \
+            -target CuratedNativeBridge \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            CODE_SIGNING_ALLOWED=NO \
+            build | tail -n 30

@@ -13,6 +13,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { LogOut, MessageCircle, ShieldCheck, User } from "lucide-react-native";
 import { AppHeader } from "@/components/AppHeader";
 import { FloatingBottomNav } from "@/components/FloatingBottomNav";
+import { NativeBridgeCard } from "@/components/NativeBridgeCard";
 import {
   extractApiErrorMessage,
   useChangePasswordMutation,
@@ -140,6 +141,9 @@ export default function AccountScreen() {
           >
             <Text style={styles.secondaryBtnText}>Create Account</Text>
           </Pressable>
+          <View style={{ width: "100%", marginTop: 10 }}>
+            <NativeBridgeCard />
+          </View>
         </View>
       ) : (
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
@@ -273,6 +277,8 @@ export default function AccountScreen() {
               </Text>
             </Pressable>
           </View>
+
+          <NativeBridgeCard />
 
           <Pressable
             onPress={handleLogout}

@@ -1,0 +1,9 @@
+{
+  "name": "curated-native-bridge",
+  "version": "1.0.0",
+  "description": "CURATED Kotlin (Android) and Swift (iOS) native bridge for tactile haptics, device telemetry, and network reachability",
+  "main": "index.ts",
+  "license": "MIT",
+  "author": "Ahmed Bassal",
+  "homepage": "https://github.com/ahmed-Basal/CURATED"
+}

@@ -21,6 +21,8 @@
   <a href="https://curated-egypt-web.azurewebsites.net"><img src="docs/assets/badges/live-web-azure.svg" alt="Live Web Demo on Azure ($0/mo)" /></a>
   <a href="https://curated-egypt-mobile.azurewebsites.net"><img src="docs/assets/badges/live-mobile-azure.svg" alt="Live Mobile Expo Demo on Azure" /></a>
   <a href="https://github.com/ahmed-Basal/CURATED/releases/latest/download/CURATED-Mobile-Android.apk"><img src="docs/assets/badges/download-android-apk.svg" alt="Download Standalone Android APK (v1.0.0)" /></a>
+  <a href="mobile/modules/curated-native-bridge"><img src="docs/assets/badges/native-kotlin-swift.svg" alt="Native Modules Kotlin and Swift" /></a>
+  <a href=".github/workflows/build-android-apk.yml"><img src="docs/assets/badges/ci-multiplatform.svg" alt="CI/CD Android APK and iOS Swift" /></a>
   <a href="https://dotnet.microsoft.com/"><img src="docs/assets/badges/dotnet-10.svg" alt=".NET 10.0" /></a>
   <a href="https://nextjs.org/"><img src="docs/assets/badges/nextjs-15.svg" alt="Next.js 15.3" /></a>
   <a href="https://react.dev/"><img src="docs/assets/badges/react-19.svg" alt="React 19.1" /></a>
@@ -626,7 +628,7 @@ npx playwright test --reporter=list
 cd frontend
 npx tsc --noEmit && npm run lint && npm run build
 
-# Mobile React Native TypeScript check, Redux unit tests (5/5) & Native Hermes bundles
+# Mobile React Native TypeScript check, Redux + Native Bridge unit tests (9/9) & Native Hermes bundles
 cd mobile
 npm run typecheck && npm test
 npx expo export --platform android && npx expo export --platform ios
@@ -641,6 +643,13 @@ dotnet build backend/api.csproj --configuration Release
 
 - **Web Playwright Suite (`frontend/e2e/full-site.spec.ts`):** 13 tests across Guest, Customer, and Admin verifying storefront discovery, variant selection, Redis bag mutations, auth/RBAC, checkout, 5-tab Admin operations, and zero horizontal overflow on desktop (`1280×800`) and mobile (`375×812`).
 - **Live Azure Mobile Audit (`mobile/e2e/live-roles-audit.mjs`):** Verifies all 3 roles live against `https://curated-egypt-mobile.azurewebsites.net` with **0 pageErrors**, **0 consoleErrors**, **0 horizontal overflow**, live **SignalR WebSocket** (`CONNECTED`), RBAC `/admin` guard enforcement, and real **Gmail SMTP + Hangfire + SSE** delivery (`queued → sending → sent`).
+- **Native Modules (Kotlin & Swift) & Resilience ([`curated-native-bridge`](mobile/modules/curated-native-bridge)):**
+  - **Android Kotlin ([`CuratedNativeBridgeModule.kt`](mobile/modules/curated-native-bridge/android/src/main/java/com/curated/nativebridge/CuratedNativeBridgeModule.kt)):** Expo Modules JSI bridge using `VibratorManager`/`VibrationEffect`, `ConnectivityManager` (`NetworkCapabilities`), and `android.os.Build` telemetry — compiled directly into the standalone APK.
+  - **iOS Swift ([`CuratedNativeBridgeModule.swift`](mobile/modules/curated-native-bridge/ios/CuratedNativeBridgeModule.swift)):** Expo Modules JSI bridge using `UIImpactFeedbackGenerator`, `UINotificationFeedbackGenerator`, `NWPathMonitor`, and `UIDevice` — verified via `pod install` + `xcodebuild` on macOS CI.
+  - **Cross-Platform Resilience & Performance:** Global [`AppErrorBoundary`](mobile/src/components/AppErrorBoundary.tsx), `React.memo` + tuned `FlatList` windowing (`initialNumToRender`, `removeClippedSubviews`), and safe Web fallback in [`nativeBridge.ts`](mobile/src/services/nativeBridge.ts) covered by **9/9 unit tests** ([`store.test.mjs`](mobile/src/store/__tests__/store.test.mjs) + [`nativeBridge.test.mjs`](mobile/src/services/__tests__/nativeBridge.test.mjs)).
+- **Multi-Platform GitHub Actions CI/CD:**
+  - [`ci.yml`](.github/workflows/ci.yml) — Parallel quality gates for `.NET 10`, `Next.js 15` (`tsc` + `build`), and `React Native` (`tsc` + `9/9` unit tests).
+  - [`build-android-apk.yml`](.github/workflows/build-android-apk.yml) — Builds the signed standalone **Android Release APK** (with Kotlin native module) to GitHub Releases AND compiles the **Swift iOS native pod** via `xcodebuild` on `macos-latest`.
 
 ---
 
