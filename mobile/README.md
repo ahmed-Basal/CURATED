@@ -5,6 +5,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/ahmed-Basal/CURATED/releases/latest/download/CURATED-Mobile-Android.apk"><img src="../docs/assets/badges/download-android-apk.svg" alt="Download Standalone Android APK" /></a>
   <a href="https://curated-egypt-mobile.azurewebsites.net"><img src="../docs/assets/badges/live-mobile-azure.svg" alt="Live Mobile Preview" /></a>
   <img src="../docs/assets/badges/react-native-expo.svg" alt="React Native Expo 58" />
   <img src="../docs/assets/badges/redux-toolkit.svg" alt="Redux Toolkit" />
@@ -13,8 +14,12 @@
 
 ---
 
-## Live Preview & Demo Accounts
+## Live Preview, Android APK & Demo Accounts
 
+> [!TIP]
+> **Download Standalone Android APK:** [**`CURATED-Mobile-Android.apk`** (v1.0.0 — 50 MB)](https://github.com/ahmed-Basal/CURATED/releases/latest/download/CURATED-Mobile-Android.apk) — signed Hermes Release build (`arm64-v8a` + `armeabi-v7a`) published on [GitHub Releases](https://github.com/ahmed-Basal/CURATED/releases/tag/v1.0.0-mobile) with SHA-256 checksum.
+
+- **Direct Android APK Download:** https://github.com/ahmed-Basal/CURATED/releases/latest/download/CURATED-Mobile-Android.apk
 - **Live Mobile App (Azure F1 Free):** https://curated-egypt-mobile.azurewebsites.net
 - **Backend API (.NET 10 on Azure):** https://curated-egypt-api.azurewebsites.net/swagger
 

@@ -20,6 +20,7 @@
 <p align="center">
   <a href="https://curated-egypt-web.azurewebsites.net"><img src="docs/assets/badges/live-web-azure.svg" alt="Live Web Demo on Azure ($0/mo)" /></a>
   <a href="https://curated-egypt-mobile.azurewebsites.net"><img src="docs/assets/badges/live-mobile-azure.svg" alt="Live Mobile Expo Demo on Azure" /></a>
+  <a href="https://github.com/ahmed-Basal/CURATED/releases/latest/download/CURATED-Mobile-Android.apk"><img src="docs/assets/badges/download-android-apk.svg" alt="Download Standalone Android APK (v1.0.0)" /></a>
   <a href="https://dotnet.microsoft.com/"><img src="docs/assets/badges/dotnet-10.svg" alt=".NET 10.0" /></a>
   <a href="https://nextjs.org/"><img src="docs/assets/badges/nextjs-15.svg" alt="Next.js 15.3" /></a>
   <a href="https://react.dev/"><img src="docs/assets/badges/react-19.svg" alt="React 19.1" /></a>
@@ -32,6 +33,7 @@
 
 <p align="center">
   <a href="#live-demo-azure-free-tier">Live Demo</a> •
+  <a href="https://github.com/ahmed-Basal/CURATED/releases/latest/download/CURATED-Mobile-Android.apk"><strong>Download Android APK</strong></a> •
   <a href="#engineering-challenges--how-they-were-solved">Engineering Challenges</a> •
   <a href="#azure-cloud-deployment-0mo-free-architecture">Azure Deploy ($0/mo)</a> •
   <a href="#product-capabilities-at-a-glance">Capabilities</a> •
@@ -44,12 +46,16 @@
 
 ## Live Demo (Azure Free Tier)
 
+> [!TIP]
+> **Install the Native Android App (Standalone APK):** Download [**`CURATED-Mobile-Android.apk`** (v1.0.0 — 50 MB, `arm64-v8a` + `armeabi-v7a`)](https://github.com/ahmed-Basal/CURATED/releases/latest/download/CURATED-Mobile-Android.apk) directly from [GitHub Releases](https://github.com/ahmed-Basal/CURATED/releases/tag/v1.0.0-mobile) — built automatically via GitHub Actions ([`build-android-apk.yml`](.github/workflows/build-android-apk.yml)) and connected live to the Azure `.NET 10` API.
+
 CURATED is deployed live on **Microsoft Azure** using a **$0/month** cost-capped free-tier topology (`F1 Free` Linux App Services + `Azure SQL Serverless Free Offer` + `Upstash Redis TLS`):
 
 | Service | Live URL | Runtime & Tier |
 | :--- | :--- | :--- |
 | **Storefront (Next.js 15 Standalone + Proxy)** | https://curated-egypt-web.azurewebsites.net | Azure App Service Linux (`NODE\|22-lts`, **F1 Free**, Central India) |
 | **Mobile App Live Preview (React Native + Redux)** | https://curated-egypt-mobile.azurewebsites.net | Azure App Service Linux (`NODE\|22-lts`, **F1 Free**, Central India) |
+| **Native Android App (Standalone APK)** | [**Download `CURATED-Mobile-Android.apk`**](https://github.com/ahmed-Basal/CURATED/releases/latest/download/CURATED-Mobile-Android.apk) | Signed Hermes Release APK (`arm64-v8a` + `armeabi-v7a`) via [GitHub Releases](https://github.com/ahmed-Basal/CURATED/releases/tag/v1.0.0-mobile) + SHA-256 |
 | **API Swagger & Stoplight Docs (.NET 10)** | https://curated-egypt-api.azurewebsites.net/swagger | Azure App Service Linux (`DOTNETCORE\|10.0`, **F1 Free**, Central India) |
 | **Live Health Check (SQL + Redis)** | https://curated-egypt-api.azurewebsites.net/health | Live `SqlServerHealthCheck` + `RedisHealthCheck` JSON probes |
 | **Database & Cache** | `curated-sql-in26` / `curateddb` + Upstash Redis | Azure SQL Serverless **Free Offer** (`GP_S_Gen5`, AutoPause 60m, `Local` backup) + Upstash `rediss://` |
