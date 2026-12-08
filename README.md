@@ -52,7 +52,8 @@ CURATED is deployed live on **Microsoft Azure** using a **$0/month** cost-capped
 | **Mobile App Live Preview (React Native + Redux)** | https://curated-egypt-mobile.azurewebsites.net | Azure App Service Linux (`NODE\|22-lts`, **F1 Free**, Central India) |
 | **API Swagger & Stoplight Docs (.NET 10)** | https://curated-egypt-api.azurewebsites.net/swagger | Azure App Service Linux (`DOTNETCORE\|10.0`, **F1 Free**, Central India) |
 | **Live Health Check (SQL + Redis)** | https://curated-egypt-api.azurewebsites.net/health | Live `SqlServerHealthCheck` + `RedisHealthCheck` JSON probes |
-| **Database & Cache** | `curated-sql-in26` / `curateddb` + Upstash Redis | Azure SQL Serverless **Free Offer** (`GP_S_Gen5`, AutoPause 60m) + Upstash `rediss://` |
+| **Database & Cache** | `curated-sql-in26` / `curateddb` + Upstash Redis | Azure SQL Serverless **Free Offer** (`GP_S_Gen5`, AutoPause 60m, `Local` backup) + Upstash `rediss://` |
+| **Transactional Email (Live)** | Gmail SMTP (`smtp.gmail.com:587`) + Hangfire + SSE | Real 6-digit registration codes, order receipts, password resets & Admin emails (`queued → sending → sent`) |
 
 ### Live Demo Accounts (Web & Mobile)
 
@@ -64,7 +65,7 @@ Both the Web Storefront (`/auth/login`) and React Native Mobile App include one-
 | **Customer** | `customer@shopping.com` | `Customer@123456` | Storefront, wishlist (`/favorites`), reviews, Redis shopping bag, coupon checkout, order history (`/orders`), SignalR concierge chat — blocked from `/admin` |
 | **Guest** | *(no login required)* | — | Browse editorial storefront, search/filter/sort catalog, inspect product variants & reviews — gated from checkout, wishlist, and `/admin` |
 
-Sample live response from `GET /health`:
+Sample live response from `GET /health` & `/api/v1/emails/stream` (SSE):
 
 ```json
 {
@@ -74,6 +75,15 @@ Sample live response from `GET /health`:
     { "name": "redis", "status": "Healthy", "description": "Redis ping: 129.6ms" }
   ]
 }
+```
+
+```text
+event: email-status
+data: {"status":"queued","message":"Email queued in Hangfire."}
+event: email-status
+data: {"status":"sending","message":"Processing email job..."}
+event: email-status
+data: {"status":"sent","message":"Sent via SMTP."}
 ```
 
 > **Cold-Start Note:** Because this demo runs strictly at **$0/month** (`alwaysOn: false` on `F1 Free` + `AutoPause` after 60 minutes of SQL inactivity), the very first request after an idle period may take **20–45 seconds** (or one refresh) while the App Services and Azure SQL resume. Subsequent requests respond immediately.
@@ -174,11 +184,13 @@ CURATED is deployed on **Azure for Students** (or any Azure free-tier subscripti
 ```mermaid
 flowchart LR
     U[Browser / Mobile] -->|"HTTPS (TLS 1.2+)"| WEB["Azure App Service (Linux F1 Free)<br/>curated-egypt-web · Central India<br/>Next.js 15 Standalone + API Proxy"]
-    WEB -->|"/api/v1/* & /images/* Proxy"| API["Azure App Service (Linux F1 Free)<br/>curated-egypt-api · Central India<br/>.NET 10 VSA + Hangfire (In-Memory)"]
-    U -->|"SignalR /hubs/chat + /api/hub-token"| API
-    API -->|"EF Core Retry + rowversion"| SQL[("Azure SQL Serverless Free Offer<br/>curated-sql-in26 / curateddb<br/>GP_S_Gen5 · AutoPause 60m")]
+    U -->|"HTTPS (TLS 1.2+)"| MOB["Azure App Service (Linux F1 Free)<br/>curated-egypt-mobile · Central India<br/>React Native Expo + Redux Toolkit"]
+    WEB -->|"/api/v1/* & /images/* Proxy"| API["Azure App Service (Linux F1 Free)<br/>curated-egypt-api · Central India<br/>.NET 10 VSA + Hangfire + SignalR"]
+    MOB -->|"Bearer JWT + RTK Query Reauth"| API
+    U -->|"SignalR WebSockets /hubs/chat"| API
+    API -->|"EF Core Retry + rowversion"| SQL[("Azure SQL Serverless Free Offer<br/>curated-sql-in26 / curateddb<br/>GP_S_Gen5 · AutoPause 60m · Local Backup")]
     API -->|"rediss:// (TLS)"| RDS[("Upstash Redis Free Tier<br/>Shopping Bags & Cache")]
-    API -.->|Optional| EXT["Stripe / MailKit SMTP"]
+    API -->|"STARTTLS :587 + Live SSE"| SMTP["MailKit Gmail SMTP<br/>Real Transactional Emails"]
 ```
 
 ### Azure Resources & Zero-Cost Guardrails (`curated-azure-rg`)
@@ -210,6 +222,8 @@ flowchart LR
 | `Cors__AllowedOrigins__0` | `https://curated-egypt-web.azurewebsites.net` | Next.js web storefront CORS origin with credentials |
 | `Cors__AllowedOrigins__1` | `https://curated-egypt-mobile.azurewebsites.net` | React Native Expo web mobile app CORS origin |
 | `EmailSetting__BaseUrl` | `https://curated-egypt-web.azurewebsites.net` | Base URL for email verification & password-reset links |
+| `EmailSetting__Host` / `EmailSetting__Port` | `smtp.gmail.com` / `587` | Live STARTTLS SMTP server for MailKit + Hangfire jobs |
+| `EmailSetting__From` / `EmailSetting__Password` | `<sender@gmail.com>` / `<16-char Gmail App Password>` | Authenticated Gmail SMTP credentials (stored only in Azure App Settings) |
 | `Hangfire__UseInMemory` | `true` | Prevents background SQL polling from waking Azure SQL AutoPause |
 | `Swagger__Enabled` | `true` | Exposes `/swagger` and `/docs` on the live portfolio demo |
 
@@ -410,31 +424,38 @@ flowchart LR
 
 <table>
   <tr>
-    <td align="center" width="33%">
-      <img src="docs/assets/screenshots/mobile/mobile-product-detail.png" alt="React Native Product Detail screen with color and size selectors" width="230" />
-      <br /><sub><b>Product Detail</b> — Gallery, color/size variants, stock badge &amp; reviews</sub>
+    <td align="center" width="25%">
+      <img src="docs/assets/screenshots/mobile/mobile-product-detail.png" alt="React Native Product Detail screen with color and size selectors" width="185" />
+      <br /><sub><b>Product Detail</b> — Gallery, variants &amp; reviews</sub>
     </td>
-    <td align="center" width="33%">
-      <img src="docs/assets/screenshots/mobile/mobile-bag-drawer.png" alt="React Native slide-up Redis Shopping Bag drawer" width="230" />
-      <br /><sub><b>Redis Bag Drawer</b> — Redux Toolkit + RTK Query synced 3-day TTL cart</sub>
+    <td align="center" width="25%">
+      <img src="docs/assets/screenshots/mobile/mobile-bag-drawer.png" alt="React Native slide-up Redis Shopping Bag drawer" width="185" />
+      <br /><sub><b>Redis Bag Drawer</b> — RTK Query synced cart</sub>
     </td>
-    <td align="center" width="33%">
-      <img src="docs/assets/screenshots/mobile/mobile-checkout.png" alt="React Native Checkout screen at 390px" width="230" />
-      <br /><sub><b>Checkout Flow</b> — Shipping, delivery methods, coupon validation &amp; total</sub>
+    <td align="center" width="25%">
+      <img src="docs/assets/screenshots/mobile/mobile-checkout.png" alt="React Native Checkout screen at 390px" width="185" />
+      <br /><sub><b>Checkout Flow</b> — Shipping, coupons &amp; summary</sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/assets/screenshots/mobile/mobile-signalr-chat.png" alt="React Native SignalR live concierge chat connected" width="185" />
+      <br /><sub><b>SignalR Live Hub</b> — Connected WebSocket chat</sub>
     </td>
   </tr>
+</table>
+
+<table>
   <tr>
-    <td align="center" width="33%">
-      <img src="docs/assets/screenshots/mobile/mobile-signalr-chat.png" alt="React Native SignalR live concierge chat connected" width="230" />
-      <br /><sub><b>SignalR Live Concierge</b> — Live WebSocket hub connected via Redux <code>chatSlice</code></sub>
-    </td>
     <td align="center" width="33%">
       <img src="docs/assets/screenshots/mobile/mobile-admin-products.png" alt="React Native 5-tab Admin Center Products tab" width="230" />
       <br /><sub><b>Admin Center (5 Tabs)</b> — Products CRUD, <code>expo-image-picker</code> &amp; coupons</sub>
     </td>
     <td align="center" width="33%">
       <img src="docs/assets/screenshots/mobile/mobile-admin-users.png" alt="React Native Admin Users RBAC management screen" width="230" />
-      <br /><sub><b>Users RBAC &amp; Guard</b> — Role toggling (<code>Admin</code> / <code>Customer</code>) + blocked non-admins</sub>
+      <br /><sub><b>Users RBAC Matrix</b> — Live role toggling (<code>Admin</code> / <code>Customer</code>)</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/assets/screenshots/mobile/mobile-rbac-guard.png" alt="React Native Customer blocked from Admin Center RBAC guard" width="230" />
+      <br /><sub><b>RBAC Enforcement</b> — Customer &amp; Guest cleanly blocked from <code>/admin</code></sub>
     </td>
   </tr>
 </table>
@@ -586,15 +607,21 @@ npx playwright test --reporter=list
 cd shopping-asp-main-main/web
 npx tsc --noEmit && npm run lint && npm run build
 
-# Mobile React Native TypeScript check & Redux Toolkit unit tests
+# Mobile React Native TypeScript check, Redux unit tests (5/5) & Native Hermes bundles
 cd mobile
 npm run typecheck && npm test
+npx expo export --platform android && npx expo export --platform ios
+
+# Live 3-Role Playwright E2E Audit against Azure (Guest + Customer + Admin, 1280x800 & 390x844)
+cd mobile
+node e2e/live-roles-audit.mjs
 
 # Backend .NET 10 release build verification
 dotnet build shopping-asp-main-main/api/api.csproj --configuration Release
 ```
 
-The Playwright suite (`e2e/full-site.spec.ts`) verifies storefront discovery, variant selection, Redis bag mutations, auth/RBAC enforcement, checkout flow, 5-tab Admin operations, and zero horizontal overflow across desktop (`1280×800`) and mobile (`375×812`) viewports.
+- **Web Playwright Suite (`shopping-asp-main-main/web/e2e/full-site.spec.ts`):** 13 tests across Guest, Customer, and Admin verifying storefront discovery, variant selection, Redis bag mutations, auth/RBAC, checkout, 5-tab Admin operations, and zero horizontal overflow on desktop (`1280×800`) and mobile (`375×812`).
+- **Live Azure Mobile Audit (`mobile/e2e/live-roles-audit.mjs`):** Verifies all 3 roles live against `https://curated-egypt-mobile.azurewebsites.net` with **0 pageErrors**, **0 consoleErrors**, **0 horizontal overflow**, live **SignalR WebSocket** (`CONNECTED`), RBAC `/admin` guard enforcement, and real **Gmail SMTP + Hangfire + SSE** delivery (`queued → sending → sent`).
 
 ---
 
