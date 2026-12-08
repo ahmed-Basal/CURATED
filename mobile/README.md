@@ -5,10 +5,10 @@
 </p>
 
 <p align="center">
-  <a href="https://curated-egypt-mobile.azurewebsites.net"><img src="https://img.shields.io/badge/Live_Demo-Azure_($0%2Fmo)-0078D4?style=for-the-badge&logo=microsoftazure&logoColor=white" alt="Live Mobile Preview" /></a>
-  <img src="https://img.shields.io/badge/React_Native-0.88_(Expo_58)-61DAFB?style=for-the-badge&logo=react&logoColor=black" alt="React Native Expo 58" />
-  <img src="https://img.shields.io/badge/Redux_Toolkit-RTK_Query-764ABC?style=for-the-badge&logo=redux&logoColor=white" alt="Redux Toolkit" />
-  <img src="https://img.shields.io/badge/Redux_Tests-5%2F5_Passing-2EAD33?style=for-the-badge&logo=nodedotjs&logoColor=white" alt="5/5 Redux Unit Tests" />
+  <a href="https://curated-egypt-mobile.azurewebsites.net"><img src="../docs/assets/badges/live-mobile-azure.svg" alt="Live Mobile Preview" /></a>
+  <img src="../docs/assets/badges/react-native-expo.svg" alt="React Native Expo 58" />
+  <img src="../docs/assets/badges/redux-toolkit.svg" alt="Redux Toolkit" />
+  <img src="../docs/assets/badges/redux-tests.svg" alt="5/5 Redux Unit Tests" />
 </p>
 
 ---

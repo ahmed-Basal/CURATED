@@ -18,16 +18,16 @@
 </p>
 
 <p align="center">
-  <a href="https://curated-egypt-web.azurewebsites.net"><img src="https://img.shields.io/badge/Live_Demo-Azure_($0%2Fmo)-0078D4?style=for-the-badge&logo=microsoftazure&logoColor=white" alt="Live Demo on Azure ($0/mo)" /></a>
-  <a href="https://dotnet.microsoft.com/"><img src="https://img.shields.io/badge/.NET-10.0-512BD4?style=for-the-badge&logo=dotnet&logoColor=white" alt=".NET 10" /></a>
-  <a href="https://nextjs.org/"><img src="https://img.shields.io/badge/Next.js-15.3-000000?style=for-the-badge&logo=next.js&logoColor=white" alt="Next.js 15.3" /></a>
-  <a href="https://react.dev/"><img src="https://img.shields.io/badge/React-19.1-61DAFB?style=for-the-badge&logo=react&logoColor=black" alt="React 19.1" /></a>
-  <a href="https://reactnative.dev/"><img src="https://img.shields.io/badge/React_Native-Expo_58-61DAFB?style=for-the-badge&logo=react&logoColor=black" alt="React Native Expo" /></a>
-  <a href="https://redux-toolkit.js.org/"><img src="https://img.shields.io/badge/Redux_Toolkit-RTK_Query-764ABC?style=for-the-badge&logo=redux&logoColor=white" alt="Redux Toolkit & RTK Query" /></a>
-  <a href="https://azure.microsoft.com/en-us/products/azure-sql/database"><img src="https://img.shields.io/badge/Azure_SQL-Serverless-CC2927?style=for-the-badge&logo=microsoftsqlserver&logoColor=white" alt="Azure SQL Serverless" /></a>
-  <a href="https://upstash.com/"><img src="https://img.shields.io/badge/Redis-Upstash_TLS-DC382D?style=for-the-badge&logo=redis&logoColor=white" alt="Upstash Redis TLS" /></a>
-  <img src="https://img.shields.io/badge/Playwright_E2E-13%2F13_Passing-2EAD33?style=for-the-badge&logo=playwright&logoColor=white" alt="Playwright 13/13 Passing" />
-  <a href="https://github.com/ahmed-Basal/CURATED/commits"><img src="https://img.shields.io/github/last-commit/ahmed-Basal/CURATED?style=for-the-badge" alt="Last commit" /></a>
+  <a href="https://curated-egypt-web.azurewebsites.net"><img src="docs/assets/badges/live-web-azure.svg" alt="Live Web Demo on Azure ($0/mo)" /></a>
+  <a href="https://curated-egypt-mobile.azurewebsites.net"><img src="docs/assets/badges/live-mobile-azure.svg" alt="Live Mobile Expo Demo on Azure" /></a>
+  <a href="https://dotnet.microsoft.com/"><img src="docs/assets/badges/dotnet-10.svg" alt=".NET 10.0" /></a>
+  <a href="https://nextjs.org/"><img src="docs/assets/badges/nextjs-15.svg" alt="Next.js 15.3" /></a>
+  <a href="https://react.dev/"><img src="docs/assets/badges/react-19.svg" alt="React 19.1" /></a>
+  <a href="https://reactnative.dev/"><img src="docs/assets/badges/react-native-expo.svg" alt="React Native Expo 58" /></a>
+  <a href="https://redux-toolkit.js.org/"><img src="docs/assets/badges/redux-toolkit.svg" alt="Redux Toolkit and RTK Query" /></a>
+  <a href="https://azure.microsoft.com/en-us/products/azure-sql/database"><img src="docs/assets/badges/azure-sql.svg" alt="Azure SQL Serverless" /></a>
+  <a href="https://upstash.com/"><img src="docs/assets/badges/upstash-redis.svg" alt="Upstash Redis TLS" /></a>
+  <img src="docs/assets/badges/playwright-e2e.svg" alt="Playwright E2E 13/13 Passing" />
 </p>
 
 <p align="center">
