@@ -1,6 +1,6 @@
 # CURATED — Architecture Blueprint
 
-> **Architecture Style:** Feature-First Vertical Slice Architecture (`api/<Feature>/Commands|Queries`) with lightweight CQRS (`ICommand<T>`, `IQuery<T>`, `Result<T>`)  
+> **Architecture Style:** Feature-First Vertical Slice Architecture (`backend/<Feature>/Commands|Queries`) with lightweight CQRS (`ICommand<T>`, `IQuery<T>`, `Result<T>`)  
 > **Backend:** .NET 10 / ASP.NET Core Minimal APIs / EF Core 10 (SQL Server & Azure SQL Serverless) / StackExchange.Redis (Upstash TLS & Redis 7) / Hangfire / OutputCache / SignalR / Native .NET 10 SSE  
 > **Frontend (Web):** Next.js 15.3 (App Router, Standalone) / React 19.1 / TypeScript / Tailwind CSS 4 / TanStack Query / Zustand / React Hook Form + Zod / Stripe Elements  
 > **Frontend (Mobile):** React Native 0.88 (Expo SDK 58 + Expo Router) / TypeScript / Redux Toolkit + RTK Query (`baseQueryWithReauth`) / `expo-secure-store` / `expo-image-picker` / SignalR  
@@ -12,10 +12,56 @@
 ## 1. Repository & Project Topology
 
 ```text
+CURATED/
 ├── README.md                                # Showcase overview, engineering deep dives & $0/mo Azure guide
 ├── ARCHITECTURE.md                          # This architectural blueprint
-├── docs/assets/                             # Animated/static SVG/GIF logo & 12 desktop/mobile screenshots
-├── mobile/                                  # React Native (Expo Router) + Redux Toolkit Mobile App
+├── CURATED.slnx                             # .NET 10 solution file pointing to backend/api.csproj
+├── docker-compose.yml                       # Local 4-service stack (SQL Server 2022, Redis 7, API, Web)
+├── docker-compose.prod.yml                  # Production VPS stack (Caddy + Postgres + Redis + API + Web)
+├── Caddyfile                                # Automatic HTTPS reverse proxy config for VPS Docker deployments
+├── .env.example                             # Environment template
+├── backend/                                 # Single-Project .NET 10 Feature-First Vertical Slice API
+│   ├── api.csproj                           # .NET 10 Web API project
+│   ├── Dockerfile                           # Multi-stage .NET 10 SDK → ASP.NET 10 runtime (:8080)
+│   ├── Program.cs                           # Composition root, middleware pipeline, retry policies & seeders
+│   ├── Shared/                              # AppDbContext, Cqrs, Result, IEndpoint, ValidationFilter,
+│   │                                        # HealthChecks, SecurityHeadersMiddleware, GlobalExceptionHandler,
+│   │                                        # ImageStorage, CatalogSeeder, Migrations/ (InitialSqlServer)
+│   ├── Account/                             # AppUser, Address, RefreshToken, AuthHelpers (TokenGenerator &
+│   │                                        # AuthCookieHelper), RoleSeeder, ExpiredTokenCleanupJob, Commands/ & Queries/
+│   ├── Basket/                              # CustomerBasket, BasketRedisStore (3-day TTL), Commands/ & Queries/
+│   ├── Categories/                          # Category entity, Commands/ & Queries/
+│   ├── Chat/                                # ChatMessage, ChatHub (SignalR /hubs/chat), Queries/GetChatHistory
+│   ├── Checkout/                            # DeliveryMethod, Commands/ (CreatePaymentIntent, StripeWebhook)
+│   ├── Comments/                            # Comment entity, Commands/ & Queries/
+│   ├── Emails/                              # EmailService (MailKit), EmailBackgroundJob, EmailEventBroadcaster
+│   │                                        # (bounded Channel<T>), Commands/ & Queries/StreamEmailEvents (SSE)
+│   ├── Favorites/                           # Favorite entity, Commands/ToggleFavorite & Queries/GetMyFavorites
+│   ├── Orders/                              # Order, OrderItem, ShippingAddress, Commands/CreateOrder & Queries/
+│   └── Products/                            # Product (SQL Server rowversion Version), Photo, Commands/ & Queries/
+├── frontend/                                # Next.js 15.3 App Router + Server-Side Proxy (output: "standalone")
+│   ├── Dockerfile                           # Multi-stage Node 22 Alpine standalone build
+│   ├── next.config.ts                       # output: "standalone", unoptimized images
+│   ├── e2e/full-site.spec.ts                # 13 Playwright E2E tests (Guest, Customer, Admin, Mobile & Desktop)
+│   └── src/
+│       ├── app/                             # Pages + Route Handlers:
+│       │   ├── api/v1/[...path]/            # Server-side REST proxy forwarding cookies & X-Forwarded-* headers
+│       │   ├── api/v1/emails/stream/        # SSE proxy for live email delivery events
+│       │   ├── api/hub-token/               # Reads HttpOnly authToken server-side for cross-origin SignalR
+│       │   └── images/[...path]/            # Proxies uploaded product images from API wwwroot
+│       ├── account/                         # Auth pages & profile/address management
+│       ├── admin/                           # 5-tab Admin Dashboard (Products, Categories, Users, Chat, Emails)
+│       ├── basket/                          # Slide-over Redis shopping bag drawer
+│       ├── categories/                      # Category hooks & API client
+│       ├── chat/                            # useChatHub (SignalR + accessTokenFactory) & CustomerChatWidget
+│       ├── checkout/                        # Shipping, delivery methods, coupons & Stripe checkout flow
+│       ├── comments/                        # Product reviews & comments
+│       ├── emails/                          # useEmailStream (SSE), EmailNotificationBell & EmailSseToast
+│       ├── favorites/                       # Saved wishlist page & mutations
+│       ├── orders/                          # Order history & order detail tracking
+│       ├── products/                        # EditorialHero, StorefrontPage, ProductDetailPage & variants
+│       └── shared/                          # apiClient, Zustand store, AppHeader, AppFooter, FloatingBottomNav
+├── mobile/                                  # React Native (Expo SDK 58 + Expo Router) + Redux Toolkit Mobile App
 │   ├── app/                                 # File-based routes (index, products/[id], favorites, checkout,
 │   │                                        # orders/, account, chat, admin, auth/{login,register,activate,forgot-password})
 │   └── src/
@@ -27,50 +73,8 @@
 │           ├── api/curatedApi.ts            # RTK Query API with mutex-guarded 401 refresh-token rotation
 │           ├── slices/                      # authSlice, basketSlice, uiSlice, chatSlice
 │           └── __tests__/store.test.mjs     # Redux Toolkit store & selector unit tests
-└── shopping-asp-main-main/
-    ├── docker-compose.yml                   # Local 4-service stack (SQL Server 2022, Redis 7, API, Web)
-    ├── Caddyfile                            # Production reverse proxy config for VPS Docker deployments
-    ├── .env.example                         # Environment template
-    ├── api/                                 # Single-Project .NET 10 Feature-First Vertical Slice API
-    │   ├── Dockerfile                       # Multi-stage .NET 10 SDK → ASP.NET 10 runtime (:8080)
-    │   ├── Program.cs                       # Composition root, middleware pipeline, retry policies & seeders
-    │   ├── Shared/                          # AppDbContext, Cqrs, Result, IEndpoint, ValidationFilter,
-    │   │                                    # HealthChecks, SecurityHeadersMiddleware, GlobalExceptionHandler,
-    │   │                                    # ImageStorage, CatalogSeeder, Migrations/ (InitialSqlServer)
-    │   ├── Account/                         # AppUser, Address, RefreshToken, AuthHelpers (TokenGenerator &
-    │   │                                    # AuthCookieHelper), RoleSeeder, ExpiredTokenCleanupJob, Commands/ & Queries/
-    │   ├── Basket/                          # CustomerBasket, BasketRedisStore (3-day TTL), Commands/ & Queries/
-    │   ├── Categories/                      # Category entity, Commands/ & Queries/
-    │   ├── Chat/                            # ChatMessage, ChatHub (SignalR /hubs/chat), Queries/GetChatHistory
-    │   ├── Checkout/                        # DeliveryMethod, Commands/ (CreatePaymentIntent, StripeWebhook)
-    │   ├── Comments/                        # Comment entity, Commands/ & Queries/
-    │   ├── Emails/                          # EmailService (MailKit), EmailBackgroundJob, EmailEventBroadcaster
-    │   │                                    # (bounded Channel<T>), Commands/ & Queries/StreamEmailEvents (SSE)
-    │   ├── Favorites/                       # Favorite entity, Commands/ToggleFavorite & Queries/GetMyFavorites
-    │   ├── Orders/                          # Order, OrderItem, ShippingAddress, Commands/CreateOrder & Queries/
-    │   └── Products/                        # Product (SQL Server rowversion Version), Photo, Commands/ & Queries/
-    └── web/                                 # Next.js 15.3 App Router + Server-Side Proxy (output: "standalone")
-        ├── Dockerfile                       # Multi-stage Node 22 Alpine standalone build
-        ├── next.config.ts                   # output: "standalone", unoptimized images
-        ├── e2e/full-site.spec.ts            # 13 Playwright E2E tests (Guest, Customer, Admin, Mobile & Desktop)
-        └── src/
-            ├── app/                         # Pages + Route Handlers:
-            │   ├── api/v1/[...path]/        # Server-side REST proxy forwarding cookies & X-Forwarded-* headers
-            │   ├── api/v1/emails/stream/    # SSE proxy for live email delivery events
-            │   ├── api/hub-token/           # Reads HttpOnly authToken server-side for cross-origin SignalR
-            │   └── images/[...path]/        # Proxies uploaded product images from API wwwroot
-            ├── account/                     # Auth pages & profile/address management
-            ├── admin/                       # 5-tab Admin Dashboard (Products, Categories, Users, Chat, Emails)
-            ├── basket/                      # Slide-over Redis shopping bag drawer
-            ├── categories/                  # Category hooks & API client
-            ├── chat/                        # useChatHub (SignalR + accessTokenFactory) & CustomerChatWidget
-            ├── checkout/                    # Shipping, delivery methods, coupons & Stripe checkout flow
-            ├── comments/                    # Product reviews & comments
-            ├── emails/                      # useEmailStream (SSE), EmailNotificationBell & EmailSseToast
-            ├── favorites/                   # Saved wishlist page & mutations
-            ├── orders/                      # Order history & order detail tracking
-            ├── products/                    # EditorialHero, StorefrontPage, ProductDetailPage & variants
-            └── shared/                      # apiClient, Zustand store, AppHeader, AppFooter, FloatingBottomNav
+├── deploy/                                  # VPS bootstrap & deployment scripts (setup-vm.sh)
+└── docs/assets/                             # Animated/static branding, local SVG badges & 20 web/mobile screenshots
 ```
 
 ---
@@ -79,7 +83,7 @@
 
 ### 1. Feature-First Vertical Slice Architecture & Lightweight CQRS
 
-- Every business capability lives inside its own feature folder under `shopping-asp-main-main/api/<Feature>/` containing its domain entity, EF Core `IEntityTypeConfiguration`, `Commands/`, and `Queries/`.
+- Every business capability lives inside its own feature folder under `backend/<Feature>/` containing its domain entity, EF Core `IEntityTypeConfiguration`, `Commands/`, and `Queries/`.
 - Each command or query is a self-contained static slice encapsulating `Request`, `Command`/`Query`, `Response`, FluentValidation `Validator`, `Handler` (`ICommandHandler<,>` / `IQueryHandler<,>`), and Minimal API `Endpoint` (`IEndpoint` auto-discovered via `app.MapEndpoints()`).
 - Handlers return a typed `Result<T>` rather than throwing exceptions for expected business errors (`400`, `401`, `404`, `409`), keeping HTTP mapping uniform and predictable while `GlobalExceptionHandler` + `AddProblemDetails()` catch unexpected faults.
 

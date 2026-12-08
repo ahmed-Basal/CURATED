@@ -17,14 +17,14 @@ if ! command -v docker >/dev/null 2>&1; then
 fi
 
 # Clone or update repository
-APP_DIR="$HOME/Luxury"
+APP_DIR="$HOME/CURATED"
 if [ ! -d "$APP_DIR" ]; then
-  git clone https://github.com/ahmed-Basal/Luxury.git "$APP_DIR"
+  git clone https://github.com/ahmed-Basal/CURATED.git "$APP_DIR"
 else
   git -C "$APP_DIR" pull origin main
 fi
 
-cd "$APP_DIR/shopping-asp-main-main"
+cd "$APP_DIR"
 if [ ! -f .env ]; then
   echo "Create .env from .env.example before starting production stack."
   exit 1

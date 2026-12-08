@@ -118,9 +118,9 @@ Building a production-grade luxury e-commerce platform across both self-hosted D
 <details>
 <summary><strong>▸ Deep Dive 1: Stock Race Conditions & SQL Server <code>rowversion</code> Optimistic Concurrency</strong></summary>
 
-When placing an order in [CreateOrder.cs](shopping-asp-main-main/api/Orders/Commands/CreateOrder.cs):
+When placing an order in [CreateOrder.cs](backend/Orders/Commands/CreateOrder.cs):
 
-- **Rowversion Concurrency Token ([Product.cs](shopping-asp-main-main/api/Products/Product.cs)):** `Product.Version` (`byte[]?`) is configured via `builder.Property(x => x.Version).IsRowVersion()`, mapping directly to SQL Server's auto-incrementing binary `rowversion` column.
+- **Rowversion Concurrency Token ([Product.cs](backend/Products/Product.cs)):** `Product.Version` (`byte[]?`) is configured via `builder.Property(x => x.Version).IsRowVersion()`, mapping directly to SQL Server's auto-incrementing binary `rowversion` column.
 - **Tracked Load & Atomic Decrement:** `CreateOrder.Handler` loads all basket products as tracked EF Core entities, verifies `product.StockQuantity >= item.Quantity`, decrements `StockQuantity`, recomputes line totals and per-product `CouponCode` / `CouponDiscountPercent` discounts server-side, and commits both the `Order` insert and `Product` updates in one `SaveChangesAsync(ct)`.
 - **Conflict Guard:** If a concurrent checkout modified a product's `rowversion` first, SQL Server rejects the update and `CreateOrder.Handler` catches `DbUpdateConcurrencyException`, returning a clean `400 Bad Request` (*"Stock changed while placing your order. Please try again."*) without clearing the Redis basket or sending a false confirmation email.
 
@@ -129,7 +129,7 @@ When placing an order in [CreateOrder.cs](shopping-asp-main-main/api/Orders/Comm
 <details>
 <summary><strong>▸ Deep Dive 2: PostgreSQL → Azure SQL Migration & Serverless <code>AutoPause</code> Resilience</strong></summary>
 
-Migrating CURATED from PostgreSQL to **Azure SQL Serverless Free Offer** ([Program.cs](shopping-asp-main-main/api/Program.cs), [HealthChecks.cs](shopping-asp-main-main/api/Shared/HealthChecks.cs)) solved three cloud constraints:
+Migrating CURATED from PostgreSQL to **Azure SQL Serverless Free Offer** ([Program.cs](backend/Program.cs), [HealthChecks.cs](backend/Shared/HealthChecks.cs)) solved three cloud constraints:
 
 1. **Provider Swap & Clean Baseline:** Replaced `Npgsql.EntityFrameworkCore.PostgreSQL` and `Hangfire.PostgreSql` with `Microsoft.EntityFrameworkCore.SqlServer` (`10.0.3`) and `Hangfire.SqlServer` (`1.8.25`), generated a clean SQL Server baseline migration (`20261206000219_InitialSqlServer`), and switched the health probe to `SqlServerHealthCheck` (`SELECT 1` with `ConnectTimeout = 5s`).
 2. **Serverless Wake-Up Resilience:** Configured EF Core `EnableRetryOnFailure(maxRetryCount: 5, maxRetryDelay: TimeSpan.FromSeconds(15))` and a `120s` startup command timeout on `db.Database.MigrateAsync()` so transient disconnects while Azure SQL resumes from `AutoPause` succeed automatically before `RoleSeeder` and `CatalogSeeder` execute.
@@ -140,10 +140,10 @@ Migrating CURATED from PostgreSQL to **Azure SQL Serverless Free Offer** ([Progr
 <details>
 <summary><strong>▸ Deep Dive 3: Cross-Origin SignalR Concierge Auth Between Azure App Services</strong></summary>
 
-Live customer-to-admin concierge chat runs on SignalR (`/hubs/chat` in [ChatHub.cs](shopping-asp-main-main/api/Chat/ChatHub.cs)):
+Live customer-to-admin concierge chat runs on SignalR (`/hubs/chat` in [ChatHub.cs](backend/Chat/ChatHub.cs)):
 
 - **The Cross-Origin Cookie Problem:** On Azure App Service, `curated-egypt-web.azurewebsites.net` and `curated-egypt-api.azurewebsites.net` are distinct hosts, so the browser cannot forward the storefront's `HttpOnly` `authToken` cookie directly to the API's WebSocket handshake.
-- **Server-Side Token Bridge ([hub-token/route.ts](shopping-asp-main-main/web/src/app/api/hub-token/route.ts) & [useChatHub.ts](shopping-asp-main-main/web/src/chat/useChatHub.ts)):** Next.js reads `authToken` server-side with `Cache-Control: no-store` and supplies it through SignalR's `accessTokenFactory`. On the backend, `JwtBearerEvents.OnMessageReceived` ([Program.cs](shopping-asp-main-main/api/Program.cs)) accepts `?access_token=` **only** for `/hubs/chat`.
+- **Server-Side Token Bridge ([hub-token/route.ts](frontend/src/app/api/hub-token/route.ts) & [useChatHub.ts](frontend/src/chat/useChatHub.ts)):** Next.js reads `authToken` server-side with `Cache-Control: no-store` and supplies it through SignalR's `accessTokenFactory`. On the backend, `JwtBearerEvents.OnMessageReceived` ([Program.cs](backend/Program.cs)) accepts `?access_token=` **only** for `/hubs/chat`.
 - **Role-Scoped Room Routing:** On connect, every authenticated user joins `chat:{userId}`, and `Admin` users additionally join `chat:admins`. Messages persist to `ChatMessages` and fan out simultaneously to both the customer thread and all online admins, with server-enforced read tracking (`MarkAsRead`).
 
 </details>
@@ -151,25 +151,25 @@ Live customer-to-admin concierge chat runs on SignalR (`/hubs/chat` in [ChatHub.
 <details>
 <summary><strong>▸ Deep Dive 4: JWT + 64-Byte Refresh Token Rotation & Dual-Proxy Hardening</strong></summary>
 
-- **Cryptographic Rotation ([AuthHelpers.cs](shopping-asp-main-main/api/Account/AuthHelpers.cs) & [RefreshTokenEndpoint.cs](shopping-asp-main-main/api/Account/Commands/RefreshTokenEndpoint.cs)):** Access tokens use `HmacSha512Signature` with `ClockSkew = TimeSpan.Zero`. Refresh tokens use `RandomNumberGenerator.GetBytes(64)` stored in SQL Server (`RefreshTokens`) with a 7-day lifetime. Every call to `/api/v1/auth/refresh-token` marks the old token `RevokedOn = DateTime.UtcNow`, issues a fresh pair, and writes `HttpOnly`, `SameSite=Lax`, `Secure` (on HTTPS) cookies.
-- **Next.js Server-Side Proxy ([api/v1/[...path]/route.ts](shopping-asp-main-main/web/src/app/api/v1/%5B...path%5D/route.ts)):** Forwards all REST calls to `API_ORIGIN`, strips hop-by-hop headers, preserves multi-value `Set-Cookie` headers (`getSetCookie()`), and forwards `X-Forwarded-For`, `X-Forwarded-Proto`, `X-Forwarded-Host`, and `X-Real-Ip`.
-- **Proxy-Aware Rate Limiting & Security Headers ([Program.cs](shopping-asp-main-main/api/Program.cs) & [SecurityHeadersMiddleware.cs](shopping-asp-main-main/api/Shared/SecurityHeadersMiddleware.cs)):** `ForwardedHeadersOptions` (`ForwardLimit = 2`) lets the fixed-window IP rate limiters (**80 req / 30s** global, **15 req / 60s** `"auth"` policy) track real client IPs behind Azure's front-end proxy and Next.js proxy, paired with `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, and CSP headers.
+- **Cryptographic Rotation ([AuthHelpers.cs](backend/Account/AuthHelpers.cs) & [RefreshTokenEndpoint.cs](backend/Account/Commands/RefreshTokenEndpoint.cs)):** Access tokens use `HmacSha512Signature` with `ClockSkew = TimeSpan.Zero`. Refresh tokens use `RandomNumberGenerator.GetBytes(64)` stored in SQL Server (`RefreshTokens`) with a 7-day lifetime. Every call to `/api/v1/auth/refresh-token` marks the old token `RevokedOn = DateTime.UtcNow`, issues a fresh pair, and writes `HttpOnly`, `SameSite=Lax`, `Secure` (on HTTPS) cookies.
+- **Next.js Server-Side Proxy ([api/v1/[...path]/route.ts](frontend/src/app/api/v1/%5B...path%5D/route.ts)):** Forwards all REST calls to `API_ORIGIN`, strips hop-by-hop headers, preserves multi-value `Set-Cookie` headers (`getSetCookie()`), and forwards `X-Forwarded-For`, `X-Forwarded-Proto`, `X-Forwarded-Host`, and `X-Real-Ip`.
+- **Proxy-Aware Rate Limiting & Security Headers ([Program.cs](backend/Program.cs) & [SecurityHeadersMiddleware.cs](backend/Shared/SecurityHeadersMiddleware.cs)):** `ForwardedHeadersOptions` (`ForwardLimit = 2`) lets the fixed-window IP rate limiters (**80 req / 30s** global, **15 req / 60s** `"auth"` policy) track real client IPs behind Azure's front-end proxy and Next.js proxy, paired with `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, and CSP headers.
 
 </details>
 
 <details>
 <summary><strong>▸ Deep Dive 5: Upstash TLS Redis (<code>rediss://</code>) Cart & Native .NET 10 Email SSE Stream</strong></summary>
 
-- **Managed TLS Redis Support ([Program.cs](shopping-asp-main-main/api/Program.cs) & [CustomerBasket.cs](shopping-asp-main-main/api/Basket/CustomerBasket.cs)):** `ParseRedisConfiguration()` parses both Docker `redis:6379` strings and Upstash `rediss://default:<token>@<host>:6379` URIs (enabling SSL automatically, URL-unescaping credentials, and setting `AbortOnConnectFail = false` with `5000ms` connect/sync timeouts). `BasketRedisStore` stores serialized baskets with a **3-day TTL** and deletes the key once an order commits.
-- **Non-Blocking Email Pipeline & Live SSE ([EmailBackgroundJob.cs](shopping-asp-main-main/api/Emails/EmailBackgroundJob.cs), [EmailEventStream.cs](shopping-asp-main-main/api/Emails/EmailEventStream.cs), [StreamEmailEvents.cs](shopping-asp-main-main/api/Emails/Queries/StreamEmailEvents.cs)):** Order confirmations, verification codes, and payment alerts enqueue in Hangfire (`[AutomaticRetry(Attempts = 3, DelaysInSeconds = [10, 30, 60])]`). `EmailEventBroadcaster` fans out `queued → sending → sent | failed` status events across per-client bounded channels (`Channel.CreateBounded(100)`, `DropOldest`) streamed via .NET 10's native `TypedResults.ServerSentEvents(...)` to the live Admin Email Monitor and user toast notifications.
+- **Managed TLS Redis Support ([Program.cs](backend/Program.cs) & [CustomerBasket.cs](backend/Basket/CustomerBasket.cs)):** `ParseRedisConfiguration()` parses both Docker `redis:6379` strings and Upstash `rediss://default:<token>@<host>:6379` URIs (enabling SSL automatically, URL-unescaping credentials, and setting `AbortOnConnectFail = false` with `5000ms` connect/sync timeouts). `BasketRedisStore` stores serialized baskets with a **3-day TTL** and deletes the key once an order commits.
+- **Non-Blocking Email Pipeline & Live SSE ([EmailBackgroundJob.cs](backend/Emails/EmailBackgroundJob.cs), [EmailEventStream.cs](backend/Emails/EmailEventStream.cs), [StreamEmailEvents.cs](backend/Emails/Queries/StreamEmailEvents.cs)):** Order confirmations, verification codes, and payment alerts enqueue in Hangfire (`[AutomaticRetry(Attempts = 3, DelaysInSeconds = [10, 30, 60])]`). `EmailEventBroadcaster` fans out `queued → sending → sent | failed` status events across per-client bounded channels (`Channel.CreateBounded(100)`, `DropOldest`) streamed via .NET 10's native `TypedResults.ServerSentEvents(...)` to the live Admin Email Monitor and user toast notifications.
 
 </details>
 
 <details>
 <summary><strong>▸ Deep Dive 6: Stripe PaymentIntents, Webhook Verification & Server-Side Pricing</strong></summary>
 
-- **Tamper-Proof Intent Lifecycle ([CreatePaymentIntent.cs](shopping-asp-main-main/api/Checkout/Commands/CreatePaymentIntent.cs)):** Reads the user's basket from Redis, reloads authoritative `Product.NewPrice` and `DeliveryMethod.Price` from SQL Server (`AsNoTracking`), computes the exact cent amount server-side, and either creates or updates the Stripe `PaymentIntent` stored on the Redis basket—automatically recreating a fresh intent if Stripe responds with `resource_missing`.
-- **Verified Async Fulfillment ([StripeWebhook.cs](shopping-asp-main-main/api/Checkout/Commands/StripeWebhook.cs)):** Validates `Stripe-Signature` via `EventUtility.ConstructEvent(json, signature, webhookSecret)` before transitioning matching orders to `OrderStatus.PaymentReceived` (`payment_intent.succeeded`) or `OrderStatus.PaymentFailed` (`payment_intent.payment_failed`) and queueing transactional payment status emails via Hangfire.
+- **Tamper-Proof Intent Lifecycle ([CreatePaymentIntent.cs](backend/Checkout/Commands/CreatePaymentIntent.cs)):** Reads the user's basket from Redis, reloads authoritative `Product.NewPrice` and `DeliveryMethod.Price` from SQL Server (`AsNoTracking`), computes the exact cent amount server-side, and either creates or updates the Stripe `PaymentIntent` stored on the Redis basket—automatically recreating a fresh intent if Stripe responds with `resource_missing`.
+- **Verified Async Fulfillment ([StripeWebhook.cs](backend/Checkout/Commands/StripeWebhook.cs)):** Validates `Stripe-Signature` via `EventUtility.ConstructEvent(json, signature, webhookSecret)` before transitioning matching orders to `OrderStatus.PaymentReceived` (`payment_intent.succeeded`) or `OrderStatus.PaymentFailed` (`payment_intent.payment_failed`) and queueing transactional payment status emails via Hangfire.
 
 </details>
 
@@ -286,7 +286,7 @@ az webapp config appsettings set -g curated-azure-rg -n curated-egypt-web --sett
 #### Build & Deploy Backend (`.NET 10` → `OneDeploy`)
 
 ```bash
-dotnet publish shopping-asp-main-main/api/api.csproj -c Release -o ./artifacts/api /p:UseAppHost=false
+dotnet publish backend/api.csproj -c Release -o ./artifacts/api /p:UseAppHost=false
 (cd ./artifacts/api && zip -rq ../curated-api.zip .)
 az webapp deploy -g curated-azure-rg -n curated-egypt-api \
   --src-path ./artifacts/curated-api.zip --type zip --clean true --restart true
@@ -295,7 +295,7 @@ az webapp deploy -g curated-azure-rg -n curated-egypt-api \
 #### Build & Deploy Frontend (`Next.js 15 Standalone` → `OneDeploy`)
 
 ```bash
-cd shopping-asp-main-main/web
+cd frontend
 npm ci
 
 # NEXT_PUBLIC_* variables are inlined at build time by Next.js
@@ -314,7 +314,7 @@ az webapp deploy -g curated-azure-rg -n curated-egypt-web \
 
 > **Windows Tip:** When packaging ZIP archives from PowerShell on Windows, avoid `Compress-Archive` (which writes `\` entry separators that fail on Linux App Service). Use `tar.exe -a -c -f` or `.NET System.IO.Compression.ZipArchive` with `.Replace('\', '/')` entry paths.
 
-> **Alternative Self-Hosted Production Blueprint:** A Docker + automatic-HTTPS reverse proxy config is included at [`shopping-asp-main-main/Caddyfile`](shopping-asp-main-main/Caddyfile) and [`shopping-asp-main-main/docker-compose.yml`](shopping-asp-main-main/docker-compose.yml) for VPS deployments (Hetzner / DigitalOcean / EC2) with full SQL Server Hangfire persistence.
+> **Alternative Self-Hosted Production Blueprint:** A Docker + automatic-HTTPS reverse proxy config is included at [`Caddyfile`](Caddyfile) and [`docker-compose.yml`](docker-compose.yml) for VPS deployments (Hetzner / DigitalOcean / EC2) with full SQL Server Hangfire persistence.
 
 ---
 
@@ -523,9 +523,22 @@ flowchart LR
     API -->|Background & Webhooks| EXT[Hangfire + MailKit + Stripe]
 ```
 
-- **Backend (`shopping-asp-main-main/api`)** uses **Feature-First Vertical Slice Architecture** across 10 self-contained feature folders (`Account`, `Basket`, `Categories`, `Chat`, `Checkout`, `Comments`, `Emails`, `Favorites`, `Orders`, `Products`) plus `Shared/` infrastructure, auto-registering Minimal API routes via `IEndpoint`.
-- **Web Frontend (`shopping-asp-main-main/web/src`)** mirrors the backend slices with dedicated feature folders (`account`, `admin`, `basket`, `categories`, `chat`, `checkout`, `comments`, `emails`, `favorites`, `orders`, `products`, `shared`) and Next.js server-side proxy routes under `app/api/`.
-- **Mobile App (`mobile/`)** is a full-parity **React Native + Expo Router** client matching the exact CURATED gallery-minimal editorial UI (`Bodoni Moda` + `Manrope`, dark pill `FloatingBottomNav`, slide-up Redis bag drawer) powered by **Redux Toolkit + RTK Query** (`baseQueryWithReauth` with mutex-guarded 401 refresh-token rotation), `expo-secure-store`, `expo-image-picker`, and real-time **SignalR** chat.
+- **Backend (`backend/`)** uses **Feature-First Vertical Slice Architecture** across 10 self-contained feature folders (`Account`, `Basket`, `Categories`, `Chat`, `Checkout`, `Comments`, `Emails`, `Favorites`, `Orders`, `Products`) plus `Shared/` infrastructure, auto-registering Minimal API routes via `IEndpoint`.
+- **Web Frontend (`frontend/src/`)** mirrors the backend slices with dedicated feature folders (`account`, `admin`, `basket`, `categories`, `chat`, `checkout`, `comments`, `emails`, `favorites`, `orders`, `products`, `shared`) and Next.js server-side proxy routes under `app/api/`.
+- **Mobile App (`mobile/`)** is a full-parity **React Native + Expo SDK 58 (Expo Router)** client matching the exact CURATED gallery-minimal editorial UI (`Bodoni Moda` + `Manrope`, dark pill `FloatingBottomNav`, slide-up Redis bag drawer) powered by **Redux Toolkit + RTK Query** (`baseQueryWithReauth` with mutex-guarded 401 refresh-token rotation), `expo-secure-store`, `expo-image-picker`, and real-time **SignalR** chat.
+
+```text
+CURATED/
+├── backend/            # .NET 10 Web API (Vertical Slices, EF Core, SignalR, Hangfire, Redis)
+├── frontend/           # Next.js 15.3 + React 19 Web Storefront, Admin & Playwright E2E
+├── mobile/             # React Native + Expo SDK 58 + Redux Toolkit & RTK Query Mobile App
+├── deploy/             # VPS / Docker deployment scripts
+├── docs/               # Branding assets, local SVG badges & 20 web/mobile screenshots
+├── CURATED.slnx        # .NET 10 Solution pointing to backend/api.csproj
+├── docker-compose.yml  # Full local 4-service stack (SQL Server 2022, Redis 7, API, Web)
+├── ARCHITECTURE.md     # Deep-dive system topology & design decisions
+└── README.md           # Project showcase & live demo guide
+```
 
 ---
 
@@ -549,7 +562,7 @@ flowchart LR
 
 ```bash
 git clone https://github.com/ahmed-Basal/CURATED.git
-cd CURATED/shopping-asp-main-main
+cd CURATED
 docker compose up -d --build
 # -> Storefront: http://localhost:3002 | API Docs: http://localhost:8081/swagger
 ```
@@ -560,11 +573,11 @@ Start SQL Server (`localhost:1433`) and Redis (`localhost:6379`), then run:
 
 ```bash
 # Terminal 1 — Backend API (http://localhost:5239)
-cd shopping-asp-main-main/api
+cd backend
 dotnet run --launch-profile http
 
 # Terminal 2 — Frontend Web (http://localhost:3000)
-cd shopping-asp-main-main/web
+cd frontend
 npm install
 npm run dev
 ```
@@ -600,11 +613,11 @@ npx expo start            # Scan QR in Expo Go, or press 'w' for Web
 
 ```bash
 # Full-stack Playwright E2E suite (13 tests across Guest, Customer, Admin, Desktop & Mobile)
-cd shopping-asp-main-main/web
+cd frontend
 npx playwright test --reporter=list
 
 # Frontend TypeScript & production build verification
-cd shopping-asp-main-main/web
+cd frontend
 npx tsc --noEmit && npm run lint && npm run build
 
 # Mobile React Native TypeScript check, Redux unit tests (5/5) & Native Hermes bundles
@@ -617,10 +630,10 @@ cd mobile
 node e2e/live-roles-audit.mjs
 
 # Backend .NET 10 release build verification
-dotnet build shopping-asp-main-main/api/api.csproj --configuration Release
+dotnet build backend/api.csproj --configuration Release
 ```
 
-- **Web Playwright Suite (`shopping-asp-main-main/web/e2e/full-site.spec.ts`):** 13 tests across Guest, Customer, and Admin verifying storefront discovery, variant selection, Redis bag mutations, auth/RBAC, checkout, 5-tab Admin operations, and zero horizontal overflow on desktop (`1280×800`) and mobile (`375×812`).
+- **Web Playwright Suite (`frontend/e2e/full-site.spec.ts`):** 13 tests across Guest, Customer, and Admin verifying storefront discovery, variant selection, Redis bag mutations, auth/RBAC, checkout, 5-tab Admin operations, and zero horizontal overflow on desktop (`1280×800`) and mobile (`375×812`).
 - **Live Azure Mobile Audit (`mobile/e2e/live-roles-audit.mjs`):** Verifies all 3 roles live against `https://curated-egypt-mobile.azurewebsites.net` with **0 pageErrors**, **0 consoleErrors**, **0 horizontal overflow**, live **SignalR WebSocket** (`CONNECTED`), RBAC `/admin` guard enforcement, and real **Gmail SMTP + Hangfire + SSE** delivery (`queued → sending → sent`).
 
 ---

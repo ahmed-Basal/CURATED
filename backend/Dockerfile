@@ -1,11 +1,11 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
-COPY ["api/api.csproj", "api/"]
-RUN dotnet restore "api/api.csproj"
+COPY ["backend/api.csproj", "backend/"]
+RUN dotnet restore "backend/api.csproj"
 
-COPY ["api/", "api/"]
-WORKDIR "/src/api"
+COPY ["backend/", "backend/"]
+WORKDIR "/src/backend"
 RUN dotnet publish "api.csproj" -c Release -o /app/publish /p:UseAppHost=false
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final

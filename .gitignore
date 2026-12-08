@@ -362,9 +362,14 @@ MigrationBackup/
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
 
-# Next.js & Playwright
+# Next.js, Expo & Playwright
 .next/
+.expo/
+dist/
+web-build/
 playwright-report/
 
 # Production environment secrets
 .env
+.env.local
+.env.*.local

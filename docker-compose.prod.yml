@@ -47,7 +47,7 @@ services:
   api:
     build:
       context: .
-      dockerfile: api/Dockerfile
+      dockerfile: backend/Dockerfile
     container_name: shopping-api
     depends_on:
       postgres:
@@ -72,7 +72,7 @@ services:
 
   web:
     build:
-      context: ./web
+      context: ./frontend
       dockerfile: Dockerfile
       args:
         NEXT_PUBLIC_API_PUBLIC_URL: https://${DOMAIN}
