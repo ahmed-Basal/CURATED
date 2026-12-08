@@ -368,6 +368,7 @@ FodyWeavers.xsd
 dist/
 web-build/
 playwright-report/
+*.tsbuildinfo
 
 # Production environment secrets
 .env
