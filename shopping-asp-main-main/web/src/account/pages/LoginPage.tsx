@@ -28,8 +28,15 @@ export function LoginPage() {
   const {
     register,
     handleSubmit,
+    setValue,
     formState: { errors },
   } = useForm<LoginForm>({ resolver: zodResolver(schema) });
+
+  const fillDemo = (email: string, password: string) => {
+    setErrorMsg(null);
+    setValue("email", email, { shouldValidate: true });
+    setValue("password", password, { shouldValidate: true });
+  };
 
   const mutation = useMutation({
     mutationFn: accountApi.login,
@@ -127,6 +134,32 @@ export function LoginPage() {
             >
               {mutation.isPending ? "Signing in..." : "Sign in"}
             </button>
+
+            <div className="mt-6 rounded-2xl border border-[#EAEAE6] bg-[#F3F0EB]/80 p-4">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#3E352B]">
+                Demo Accounts (Click to Quick-Fill)
+              </p>
+              <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() => fillDemo("customer@shopping.com", "Customer@123456")}
+                  className="rounded-xl border border-[#EAEAE6] bg-white px-3 py-2 text-left transition hover:border-[#1A1C1E]"
+                >
+                  <p className="text-[11px] font-semibold text-[#1A1C1E]">Customer Demo</p>
+                  <p className="mt-0.5 text-[10px] text-[#52525B]">customer@shopping.com</p>
+                  <p className="font-mono text-[10px] text-[#71717A]">Customer@123456</p>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => fillDemo("admin@shopping.com", "Admin@123456")}
+                  className="rounded-xl border border-[#EAEAE6] bg-white px-3 py-2 text-left transition hover:border-[#1A1C1E]"
+                >
+                  <p className="text-[11px] font-semibold text-[#1A1C1E]">Admin Demo</p>
+                  <p className="mt-0.5 text-[10px] text-[#52525B]">admin@shopping.com</p>
+                  <p className="font-mono text-[10px] text-[#71717A]">Admin@123456</p>
+                </button>
+              </div>
+            </div>
           </form>
         </div>
       </main>

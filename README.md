@@ -54,6 +54,16 @@ CURATED is deployed live on **Microsoft Azure** using a **$0/month** cost-capped
 | **Live Health Check (SQL + Redis)** | https://curated-egypt-api.azurewebsites.net/health | Live `SqlServerHealthCheck` + `RedisHealthCheck` JSON probes |
 | **Database & Cache** | `curated-sql-in26` / `curateddb` + Upstash Redis | Azure SQL Serverless **Free Offer** (`GP_S_Gen5`, AutoPause 60m) + Upstash `rediss://` |
 
+### Live Demo Accounts (Web & Mobile)
+
+Both the Web Storefront (`/auth/login`) and React Native Mobile App include one-tap **Quick-Fill** demo buttons for instant testing across every RBAC role:
+
+| Role | Email | Password | What You Can Test |
+| :--- | :--- | :--- | :--- |
+| **Admin** | `admin@shopping.com` | `Admin@123456` | Full 5-tab `/admin` command center (Products + photo upload, Categories, Users RBAC, Live Client Chat, Hangfire Emails), `/hangfire` |
+| **Customer** | `customer@shopping.com` | `Customer@123456` | Storefront, wishlist (`/favorites`), reviews, Redis shopping bag, coupon checkout, order history (`/orders`), SignalR concierge chat — blocked from `/admin` |
+| **Guest** | *(no login required)* | — | Browse editorial storefront, search/filter/sort catalog, inspect product variants & reviews — gated from checkout, wishlist, and `/admin` |
+
 Sample live response from `GET /health`:
 
 ```json
@@ -385,6 +395,46 @@ flowchart LR
     <td align="center" width="50%">
       <img src="docs/assets/screenshots/orders.png" alt="Order History and Tracking" width="430" />
       <br /><sub><b>Orders History (<code>/orders</code>)</b> — Order timeline, line-item variants, totals &amp; payment status</sub>
+    </td>
+  </tr>
+</table>
+
+### React Native Mobile App (Expo + Redux Toolkit — Live on Azure)
+
+> Full standalone mobile documentation in [mobile/README.md](mobile/README.md). On desktop browsers, https://curated-egypt-mobile.azurewebsites.net automatically renders inside a centered **430px phone frame**; on phones and Expo Go it runs full-screen.
+
+<p align="center">
+  <img src="docs/assets/screenshots/mobile/mobile-desktop-frame.png" alt="CURATED React Native mobile app in centered desktop phone preview frame" width="860" />
+  <br /><sub><b>Live Recruiter Preview (Desktop Phone Frame)</b> — Editorial hero, Bodoni Moda typography &amp; dark pill navigation</sub>
+</p>
+
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <img src="docs/assets/screenshots/mobile/mobile-product-detail.png" alt="React Native Product Detail screen with color and size selectors" width="230" />
+      <br /><sub><b>Product Detail</b> — Gallery, color/size variants, stock badge &amp; reviews</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/assets/screenshots/mobile/mobile-bag-drawer.png" alt="React Native slide-up Redis Shopping Bag drawer" width="230" />
+      <br /><sub><b>Redis Bag Drawer</b> — Redux Toolkit + RTK Query synced 3-day TTL cart</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/assets/screenshots/mobile/mobile-checkout.png" alt="React Native Checkout screen at 390px" width="230" />
+      <br /><sub><b>Checkout Flow</b> — Shipping, delivery methods, coupon validation &amp; total</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="33%">
+      <img src="docs/assets/screenshots/mobile/mobile-signalr-chat.png" alt="React Native SignalR live concierge chat connected" width="230" />
+      <br /><sub><b>SignalR Live Concierge</b> — Live WebSocket hub connected via Redux <code>chatSlice</code></sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/assets/screenshots/mobile/mobile-admin-products.png" alt="React Native 5-tab Admin Center Products tab" width="230" />
+      <br /><sub><b>Admin Center (5 Tabs)</b> — Products CRUD, <code>expo-image-picker</code> &amp; coupons</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/assets/screenshots/mobile/mobile-admin-users.png" alt="React Native Admin Users RBAC management screen" width="230" />
+      <br /><sub><b>Users RBAC &amp; Guard</b> — Role toggling (<code>Admin</code> / <code>Customer</code>) + blocked non-admins</sub>
     </td>
   </tr>
 </table>

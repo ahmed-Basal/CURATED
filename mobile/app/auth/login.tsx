@@ -121,7 +121,7 @@ export default function LoginScreen() {
             </Pressable>
 
             <View style={styles.demoBox}>
-              <Text style={styles.demoTitle}>DEMO CREDENTIALS (QUICK FILL)</Text>
+              <Text style={styles.demoTitle}>DEMO ACCOUNTS (TAP TO QUICK-FILL)</Text>
               <View style={styles.demoRow}>
                 <Pressable
                   onPress={() => {
@@ -131,6 +131,8 @@ export default function LoginScreen() {
                   style={styles.demoPill}
                 >
                   <Text style={styles.demoPillText}>Customer Demo</Text>
+                  <Text style={styles.demoCredText}>customer@shopping.com</Text>
+                  <Text style={styles.demoPassText}>Customer@123456</Text>
                 </Pressable>
                 <Pressable
                   onPress={() => {
@@ -140,6 +142,8 @@ export default function LoginScreen() {
                   style={styles.demoPill}
                 >
                   <Text style={styles.demoPillText}>Admin Demo</Text>
+                  <Text style={styles.demoCredText}>admin@shopping.com</Text>
+                  <Text style={styles.demoPassText}>Admin@123456</Text>
                 </Pressable>
               </View>
             </View>
@@ -234,13 +238,17 @@ const styles = StyleSheet.create({
   demoPill: {
     flex: 1,
     backgroundColor: colors.white,
-    borderRadius: radii.pill,
-    paddingVertical: 9,
+    borderRadius: radii.md,
+    paddingVertical: 10,
+    paddingHorizontal: 10,
     alignItems: "center",
     borderWidth: 1,
     borderColor: colors.borderHairline,
+    gap: 2,
   },
-  demoPillText: { fontFamily: fonts.sansSemiBold, fontSize: 12, color: colors.inkPrimary },
+  demoPillText: { fontFamily: fonts.sansBold, fontSize: 12, color: colors.inkPrimary },
+  demoCredText: { fontFamily: fonts.sansRegular, fontSize: 10, color: colors.inkSecondary },
+  demoPassText: { fontFamily: fonts.sansMedium, fontSize: 10, color: colors.inkMuted },
   footerRow: {
     flexDirection: "row",
     justifyContent: "center",
