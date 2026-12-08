@@ -1,6 +1,6 @@
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { useRouter } from "expo-router";
+import { usePathname, useRouter } from "expo-router";
 import { MessageCircle, ShieldCheck, ShoppingBag } from "lucide-react-native";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { selectIsAdmin, selectIsAuthenticated } from "@/store/slices/authSlice";
@@ -15,10 +15,12 @@ interface AppHeaderProps {
 
 export function AppHeader({ title, showBack }: AppHeaderProps) {
   const router = useRouter();
+  const pathname = usePathname();
   const dispatch = useAppDispatch();
   const isAuthenticated = useAppSelector(selectIsAuthenticated);
   const isAdmin = useAppSelector(selectIsAdmin);
   const bagCount = useAppSelector(selectBasketItemCount);
+  const onAdminRoute = pathname.startsWith("/admin");
 
   return (
     <View style={styles.container}>
@@ -46,7 +48,7 @@ export function AppHeader({ title, showBack }: AppHeaderProps) {
       ) : null}
 
       <View style={styles.actions}>
-        {isAdmin ? (
+        {isAdmin && !onAdminRoute ? (
           <Pressable
             onPress={() => router.push("/admin")}
             style={styles.adminPill}

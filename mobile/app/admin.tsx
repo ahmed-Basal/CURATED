@@ -404,7 +404,7 @@ export default function AdminDashboardScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
-      <AppHeader showBack title="Admin Command Center" />
+      <AppHeader showBack title="Admin Center" />
 
       <ScrollView
         horizontal
@@ -709,7 +709,9 @@ export default function AdminDashboardScreen() {
 
         {tab === "users" ? (
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>Registered Users ({adminUsers.length})</Text>
+            <Text style={styles.cardTitle}>
+              {loadingUsers ? "Registered Users" : `Registered Users (${adminUsers.length})`}
+            </Text>
             {loadingUsers ? (
               <ActivityIndicator color={colors.inkPrimary} />
             ) : (
@@ -874,11 +876,18 @@ const styles = StyleSheet.create({
   },
   tabStrip: {
     flexGrow: 0,
+    flexShrink: 0,
+    minHeight: 56,
     borderBottomWidth: 1,
     borderBottomColor: colors.borderHairline,
     backgroundColor: colors.surface,
   },
-  tabStripContent: { paddingHorizontal: spacing.lg, paddingVertical: 10, gap: 8 },
+  tabStripContent: {
+    paddingHorizontal: spacing.lg,
+    paddingVertical: 10,
+    gap: 8,
+    alignItems: "center",
+  },
   tabPill: {
     flexDirection: "row",
     alignItems: "center",
