@@ -57,9 +57,13 @@ export const accountApi = {
       skipAuthRefresh: true,
     }),
   activateEmail: (email: string, code: string) =>
-    apiFetch<{ statusCode: number; message: string }>(
-      `/api/v1/auth/activate-email?email=${encodeURIComponent(email)}&code=${encodeURIComponent(code)}`,
-      { skipAuthRefresh: true }
+    apiFetch<{ statusCode: number; message: string; token?: string | null; refreshToken?: string | null }>(
+      "/api/v1/auth/activate-email",
+      {
+        method: "POST",
+        body: JSON.stringify({ email, code }),
+        skipAuthRefresh: true,
+      }
     ),
   resendVerification: (email: string) =>
     apiFetch<{ message: string; emailTrackingId: string }>("/api/v1/auth/resend-verification", {
@@ -68,7 +72,7 @@ export const accountApi = {
       skipAuthRefresh: true,
     }),
   forgotPassword: (email: string) =>
-    apiFetch<{ message: string; code: string; emailTrackingId: string }>(
+    apiFetch<{ message: string; emailTrackingId?: string | null }>(
       "/api/v1/auth/forgot-password",
       {
         method: "POST",

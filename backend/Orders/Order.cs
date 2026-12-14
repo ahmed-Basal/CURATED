@@ -63,10 +63,21 @@ public sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
     public void Configure(EntityTypeBuilder<Order> builder)
     {
         builder.Property(o => o.BuyerEmail).IsRequired().HasMaxLength(256);
-        builder.Property(o => o.UserId).IsRequired();
+        builder.Property(o => o.UserId).IsRequired().HasMaxLength(128);
+        builder.Property(o => o.PaymentIntentId).HasMaxLength(128);
         builder.Property(o => o.Subtotal).HasPrecision(18, 2);
         builder.Property(o => o.ShippingPrice).HasPrecision(18, 2);
         builder.Property(o => o.Status).HasConversion<string>().HasMaxLength(32);
+
+        builder.HasIndex(o => o.PaymentIntentId)
+            .IsUnique()
+            .HasFilter("[PaymentIntentId] IS NOT NULL");
+
+        builder.HasIndex(o => new { o.UserId, o.OrderDate })
+            .IsDescending(false, true);
+
+        builder.HasIndex(o => new { o.Status, o.OrderDate })
+            .HasFilter("[Status] = 'Pending'");
 
         builder.OwnsOne(o => o.ShippingAddress, sa =>
         {

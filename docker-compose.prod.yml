@@ -16,20 +16,21 @@ services:
       - api
     restart: unless-stopped
 
-  postgres:
-    image: postgres:17-alpine
-    container_name: shopping-postgres
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: shopping-sqlserver
     environment:
-      POSTGRES_DB: shopping_ecommerce
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Express
+      SA_PASSWORD: ${MSSQL_SA_PASSWORD}
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - sqlserver_data:/var/opt/mssql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d shopping_ecommerce"]
-      interval: 5s
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$SA_PASSWORD\" -C -Q \"SELECT 1\" || exit 1"]
+      interval: 10s
       timeout: 5s
-      retries: 10
+      retries: 15
+      start_period: 20s
     restart: unless-stopped
 
   redis:
@@ -50,22 +51,32 @@ services:
       dockerfile: backend/Dockerfile
     container_name: shopping-api
     depends_on:
-      postgres:
+      sqlserver:
         condition: service_healthy
       redis:
         condition: service_healthy
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_URLS: http://+:8080
-      ConnectionStrings__DefaultConnection: Host=postgres;Port=5432;Database=shopping_ecommerce;Username=postgres;Password=${POSTGRES_PASSWORD}
+      ConnectionStrings__DefaultConnection: Server=sqlserver,1433;Database=curateddb;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True;Encrypt=True
       ConnectionStrings__Redis: redis:6379
       Token__Secret: ${JWT_SECRET}
       Token__Issuer: https://${DOMAIN}
+      Token__Audience: https://${DOMAIN}
       Cors__AllowedOrigins__0: https://${DOMAIN}
+      ForwardedHeaders__TrustAllProxies: "false"
+      Hangfire__UseInMemory: ${HANGFIRE_USE_IN_MEMORY:-false}
       EmailSetting__BaseUrl: https://${DOMAIN}
-      EmailSetting__Password: ${SMTP_PASSWORD:-}
+      EmailSetting__Host: ${SMTP_HOST:-smtp.gmail.com}
+      EmailSetting__Port: ${SMTP_PORT:-587}
       EmailSetting__Username: ${SMTP_USERNAME:-}
+      EmailSetting__Password: ${SMTP_PASSWORD:-}
       EmailSetting__From: ${SMTP_FROM:-noreply@curated.local}
+      StripeSettings__SecretKey: ${STRIPE_SECRET_KEY:-}
+      StripeSettings__WebhookSecret: ${STRIPE_WEBHOOK_SECRET:-}
+      AdminSeed__Email: ${ADMIN_SEED_EMAIL:-admin@shopping.com}
+      AdminSeed__Password: ${ADMIN_SEED_PASSWORD:-}
+      Seed__EnableDemoAccounts: ${SEED_ENABLE_DEMO_ACCOUNTS:-false}
     volumes:
       - api_uploads:/app/wwwroot/images
     restart: unless-stopped
@@ -78,14 +89,15 @@ services:
         NEXT_PUBLIC_API_PUBLIC_URL: https://${DOMAIN}
     container_name: shopping-web
     depends_on:
-      - api
+      api:
+        condition: service_healthy
     environment:
       NODE_ENV: production
       API_ORIGIN: http://api:8080
     restart: unless-stopped
 
 volumes:
-  postgres_data:
+  sqlserver_data:
   redis_data:
   api_uploads:
   caddy_data:

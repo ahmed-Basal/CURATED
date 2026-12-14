@@ -14,6 +14,7 @@ public static class RoleSeeder
             var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
             var userManager = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
             var configuration = scope.ServiceProvider.GetRequiredService<IConfiguration>();
+            var environment = scope.ServiceProvider.GetRequiredService<IHostEnvironment>();
 
             foreach (var roleName in new[] { Roles.Admin, Roles.Customer })
             {
@@ -21,65 +22,73 @@ public static class RoleSeeder
                     await roleManager.CreateAsync(new IdentityRole(roleName));
             }
 
-            var adminEmail = configuration["AdminSeed:Email"] ?? "admin@shopping.com";
-            var adminPassword = configuration["AdminSeed:Password"] ?? "Admin@123456";
-            var adminDisplayName = configuration["AdminSeed:DisplayName"] ?? "Store Admin";
+            var isDevOrTest = environment.IsDevelopment() || environment.IsEnvironment("Testing");
+            var allowDemoAccounts = isDevOrTest || configuration.GetValue<bool>("Seed:EnableDemoAccounts", false);
 
-            var existingAdmin = await userManager.FindByEmailAsync(adminEmail);
-            if (existingAdmin is null)
+            var configuredAdminPassword = configuration["AdminSeed:Password"];
+            if (allowDemoAccounts || !string.IsNullOrWhiteSpace(configuredAdminPassword))
             {
-                var admin = new AppUser
-                {
-                    UserName = "admin",
-                    Email = adminEmail,
-                    DisplayName = adminDisplayName,
-                    EmailConfirmed = true,
-                    IsEmailConfirmed = true,
-                    IsFirstLogin = false
-                };
+                var adminEmail = configuration["AdminSeed:Email"] ?? "admin@shopping.com";
+                var adminPassword = string.IsNullOrWhiteSpace(configuredAdminPassword)
+                    ? "Admin@123456"
+                    : configuredAdminPassword;
+                var adminDisplayName = configuration["AdminSeed:DisplayName"] ?? "Store Admin";
 
-                var created = await userManager.CreateAsync(admin, adminPassword);
-                if (created.Succeeded)
-                {
-                    await userManager.AddToRoleAsync(admin, Roles.Admin);
-                }
+                await EnsureUserWithRoleAsync(userManager, "admin", adminEmail, adminPassword, adminDisplayName, Roles.Admin);
             }
-            else if (!await userManager.IsInRoleAsync(existingAdmin, Roles.Admin))
+            else
             {
-                await userManager.AddToRoleAsync(existingAdmin, Roles.Admin);
+                logger.LogInformation("Skipping default Admin seed in {Env} because neither AdminSeed:Password nor Seed:EnableDemoAccounts is configured.", environment.EnvironmentName);
             }
 
-            var customerEmail = configuration["CustomerSeed:Email"] ?? "customer@shopping.com";
-            var customerPassword = configuration["CustomerSeed:Password"] ?? "Customer@123456";
-            var customerDisplayName = configuration["CustomerSeed:DisplayName"] ?? "Demo Customer";
-
-            var existingCustomer = await userManager.FindByEmailAsync(customerEmail);
-            if (existingCustomer is null)
+            var configuredCustomerPassword = configuration["CustomerSeed:Password"];
+            if (allowDemoAccounts || !string.IsNullOrWhiteSpace(configuredCustomerPassword))
             {
-                var customer = new AppUser
-                {
-                    UserName = "customer",
-                    Email = customerEmail,
-                    DisplayName = customerDisplayName,
-                    EmailConfirmed = true,
-                    IsEmailConfirmed = true,
-                    IsFirstLogin = false
-                };
+                var customerEmail = configuration["CustomerSeed:Email"] ?? "customer@shopping.com";
+                var customerPassword = string.IsNullOrWhiteSpace(configuredCustomerPassword)
+                    ? "Customer@123456"
+                    : configuredCustomerPassword;
+                var customerDisplayName = configuration["CustomerSeed:DisplayName"] ?? "Demo Customer";
 
-                var created = await userManager.CreateAsync(customer, customerPassword);
-                if (created.Succeeded)
-                {
-                    await userManager.AddToRoleAsync(customer, Roles.Customer);
-                }
-            }
-            else if (!await userManager.IsInRoleAsync(existingCustomer, Roles.Customer))
-            {
-                await userManager.AddToRoleAsync(existingCustomer, Roles.Customer);
+                await EnsureUserWithRoleAsync(userManager, "customer", customerEmail, customerPassword, customerDisplayName, Roles.Customer);
             }
         }
         catch (Exception ex)
         {
             logger.LogWarning(ex, "Skipping RoleSeeder at startup (database may not be created/migrated yet).");
+        }
+    }
+
+    private static async Task EnsureUserWithRoleAsync(
+        UserManager<AppUser> userManager,
+        string userName,
+        string email,
+        string password,
+        string displayName,
+        string role)
+    {
+        var existing = await userManager.FindByEmailAsync(email);
+        if (existing is null)
+        {
+            var user = new AppUser
+            {
+                UserName = userName,
+                Email = email,
+                DisplayName = displayName,
+                EmailConfirmed = true,
+                IsEmailConfirmed = true,
+                IsFirstLogin = false
+            };
+
+            var created = await userManager.CreateAsync(user, password);
+            if (created.Succeeded)
+            {
+                await userManager.AddToRoleAsync(user, role);
+            }
+        }
+        else if (!await userManager.IsInRoleAsync(existing, role))
+        {
+            await userManager.AddToRoleAsync(existing, role);
         }
     }
 }

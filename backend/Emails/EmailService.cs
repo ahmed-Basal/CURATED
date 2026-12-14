@@ -23,6 +23,8 @@ public sealed class EmailService(
                    ?? configuration["EmailSetting:form"]
                    ?? "noreply@shopping.local";
 
+        var username = ResolveSmtpUsername(configuration, from);
+
         var host = configuration["EmailSetting:Host"]
                    ?? configuration["EmailSetting:host"]
                    ?? "smtp.gmail.com";
@@ -54,11 +56,18 @@ public sealed class EmailService(
 
         using var smtp = new SmtpClient();
         await smtp.ConnectAsync(host, port, SecureSocketOptions.StartTls, ct);
-        await smtp.AuthenticateAsync(from, password, ct);
+        await smtp.AuthenticateAsync(username, password, ct);
         await smtp.SendAsync(message, ct);
         await smtp.DisconnectAsync(true, ct);
 
         return "Sent via SMTP.";
+    }
+
+    public static string ResolveSmtpUsername(IConfiguration configuration, string fallbackFrom)
+    {
+        var configuredUsername = configuration["EmailSetting:Username"]
+                                 ?? configuration["EmailSetting:username"];
+        return string.IsNullOrWhiteSpace(configuredUsername) ? fallbackFrom : configuredUsername.Trim();
     }
 }
 
@@ -68,7 +77,7 @@ public static class EmailTemplates
     {
         var encodedEmail = WebUtility.UrlEncode(email);
         var encodedCode = WebUtility.UrlEncode(code);
-        var activationUrl = $"{baseUrl.TrimEnd('/')}/api/v1/auth/activate-email?email={encodedEmail}&code={encodedCode}";
+        var activationUrl = $"{baseUrl.TrimEnd('/')}/auth/activate?email={encodedEmail}&code={encodedCode}";
         var safeName = WebUtility.HtmlEncode(displayName);
 
         return $"""

@@ -107,6 +107,7 @@ export interface UpsertBasketItemRequest {
   color?: string | null;
   size?: string | null;
   quantity: number;
+  increment?: boolean;
 }
 
 export interface FavoriteItem {
@@ -171,6 +172,7 @@ export interface PaymentIntentResponse {
   paymentIntentId: string;
   clientSecret: string;
   amountInCents: number;
+  discountTotal?: number;
 }
 
 export interface CommentReply {
@@ -223,4 +225,10 @@ export interface EmailStatusEvent {
 export interface ApiMessageResponse {
   statusCode: number;
   message: string;
+}
+
+export interface ActivateEmailResponse extends ApiMessageResponse {
+  token?: string | null;
+  refreshToken?: string | null;
+  refreshTokenExpiration?: string | null;
 }

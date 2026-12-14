@@ -16,7 +16,9 @@ public static class UpdateUserRole
                 string userId,
                 Request request,
                 ClaimsPrincipal currentUser,
-                UserManager<AppUser> userManager) =>
+                UserManager<AppUser> userManager,
+                AppDbContext db,
+                CancellationToken ct) =>
             {
                 var targetRole = request.Role?.Trim();
                 if (targetRole != Roles.Admin && targetRole != Roles.Customer)
@@ -39,10 +41,24 @@ public static class UpdateUserRole
                 var existingRoles = await userManager.GetRolesAsync(user);
                 if (existingRoles.Count > 0)
                 {
-                    await userManager.RemoveFromRolesAsync(user, existingRoles);
+                    var removeResult = await userManager.RemoveFromRolesAsync(user, existingRoles);
+                    if (!removeResult.Succeeded)
+                    {
+                        var errors = string.Join(" | ", removeResult.Errors.Select(e => e.Description));
+                        return Results.BadRequest(new ApiResponse(400, $"Failed to remove existing roles: {errors}"));
+                    }
                 }
 
-                await userManager.AddToRoleAsync(user, targetRole);
+                var addResult = await userManager.AddToRoleAsync(user, targetRole);
+                if (!addResult.Succeeded)
+                {
+                    var errors = string.Join(" | ", addResult.Errors.Select(e => e.Description));
+                    return Results.BadRequest(new ApiResponse(400, $"Failed to assign role '{targetRole}': {errors}"));
+                }
+
+                // Revoke target user's refresh tokens so stale role permissions cannot persist.
+                await AuthTokenRevocation.RevokeAllActiveAsync(db, user.Id, ct);
+
                 return Results.Ok(new ApiResponse(200, $"Updated {user.Email} role to {targetRole}."));
             })
             .WithTags("Admin Users")

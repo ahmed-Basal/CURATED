@@ -116,12 +116,12 @@ Building a production-grade luxury e-commerce platform across both self-hosted D
 
 | Engineering Challenge | Root Cause / Risk | Solution Implemented |
 | :--- | :--- | :--- |
-| **1. Stock Race Conditions & Inventory Overselling** | Two shoppers checking out the last item in stock concurrently can both pass an initial `StockQuantity` check and oversell inventory. | SQL Server `rowversion` concurrency token (`Product.Version`) + tracked product loads in `CreateOrder.cs` + `DbUpdateConcurrencyException` guard + server-side price/coupon recalculation. |
-| **2. Azure SQL Serverless `AutoPause` & Free-Tier Limits** | Azure SQL Free Offer pauses after 60m idle (causing transient wake-up drops), while persistent Hangfire SQL polling would wake the DB nonstop and burn free vCore-seconds. | EF Core `EnableRetryOnFailure(5, 15s)` + `120s` startup migration timeout + `Hangfire__UseInMemory=true` on F1 + daily cleanup jobs (`Cron.Daily`) + `SqlServerHealthCheck`. |
-| **3. Cross-Origin SignalR Auth on Azure App Service** | `curated-egypt-web` and `curated-egypt-api` run on separate `*.azurewebsites.net` origins, preventing the storefront's `HttpOnly` cookie from attaching to cross-origin WebSocket handshakes. | Server-side `/api/hub-token` route (`Cache-Control: no-store`) feeding SignalR's `accessTokenFactory` (`useChatHub.ts`), validated exclusively on `/hubs/chat` via `?access_token=`. |
-| **4. Token Rotation & Dual-Proxy Rate-Limit Hardening** | Long-lived JWTs risk session theft, and stacking Azure's reverse proxy in front of Next.js `/api/v1/*` proxy can collapse all users onto one proxy IP in the rate limiter. | HMAC-SHA512 JWT + 64-byte cryptographic refresh token rotation (revoked on use) in `HttpOnly` cookies + `ForwardedHeaders` (`ForwardLimit = 2`) + IP rate limiters (`80/30s`, `15/60s` auth) + `SecurityHeadersMiddleware`. |
-| **5. Upstash TLS Redis (`rediss://`) & Async Email SSE** | Managed Upstash Redis requires TLS URI parsing (`rediss://user:pass@host:port`) that differs from local `host:port`, and SMTP latency shouldn't block order checkout. | Custom `ParseRedisConfiguration()` URI parser + 3-day TTL `BasketRedisStore` + Hangfire `EmailBackgroundJob` (3 retries) streaming `queued → sending → sent/failed` via .NET 10 `TypedResults.ServerSentEvents` + bounded `Channel<T>`. |
-| **6. Stripe PaymentIntents & Webhook Trust Boundaries** | Client-side totals can be tampered with, abandoned carts can leave stale Stripe intents, and unsigned webhook payloads could forge paid orders. | Server-side subtotal + shipping recomputation in `CreatePaymentIntent.cs` with `resource_missing` intent recovery + cryptographic `Stripe-Signature` validation (`EventUtility.ConstructEvent`) in `StripeWebhook.cs`. |
+| **1. Stock Race Conditions & Ghost Inventory** | Concurrent checkouts can oversell stock (`rowversion`), while abandoned `Pending` orders or network retries can double-charge or lock inventory forever. | SQL Server `rowversion` (`409 Conflict`) + `Idempotency-Key` (`SET NX` Redis lock + `422` payload mismatch guard) + `PendingOrderExpirationJob` auto-restocking & cancelling stale Stripe intents. |
+| **2. Stripe Webhook Races & Dual-Write Failures** | Webhooks can arrive before `CreateOrder` commits, and sequential `SQL → Redis → Hangfire` writes can leave partial state on crash. | `ProcessedWebhookEvents` table + `503 Retry-After: 5` when order isn't committed yet + **Transactional Outbox Pattern** (`OutboxMessages` + `OutboxProcessorWorker` + Dead-Letter Admin retry). |
+| **3. Azure SQL Serverless `AutoPause` & Free-Tier Limits** | Azure SQL Free Offer pauses after 60m idle (causing transient wake-up drops), while aggressive SQL polling burns free vCore-seconds. | EF Core `EnableRetryOnFailure(5, 15s)` + `120s` startup migration timeout + `Hangfire__UseInMemory=true` on F1 + configurable `OutboxSignal` wake-up channel & `Orders__EnableExpirationJob`. |
+| **4. Token Security, Rate-Limit Hardening & Set-Based SQL** | Plaintext refresh tokens expose sessions on DB leak, `ToListAsync()` loops waste memory, and proxy chains can collapse client IPs. | **SHA-256 hashed refresh tokens** (`TokenHash`) + rotation reuse detection + `ExecuteUpdateAsync` for `ChatHub.MarkAsRead` & token revocation + `ForwardedHeaders` (`ForwardLimit = 2`) + IP rate limiters. |
+| **5. Distributed Observability & Real-Infrastructure Verification** | In-memory SQLite tests cannot verify SQL Server `rowversion` or Redis locks, and production issues need end-to-end trace correlation. | **Testcontainers** (`SQL Server 2022` + `Redis 7`) 10-way concurrency race suite + **OpenTelemetry** (Traces, Metrics, Logs, `X-Correlation-Id`) + **.NET Aspire Dashboard** + **k6** load tests. |
+| **6. Horizontal Scale-Out Readiness (Stateless API)** | In-memory `OutputCache`, SignalR, SSE, and local `wwwroot` disk break when scaling behind a load balancer. | **Redis Backplanes** for OutputCache, SignalR (`curated:signalr`), and SSE Pub/Sub (`curated:email-events`) + **`IImageStorage`** (`LocalDisk` + **S3 / Cloudflare R2 / MinIO** with pre-signed `PUT` URLs). |
 
 <details>
 <summary><strong>▸ Deep Dive 1: Stock Race Conditions & SQL Server <code>rowversion</code> Optimistic Concurrency</strong></summary>
@@ -130,7 +130,9 @@ When placing an order in [CreateOrder.cs](backend/Orders/Commands/CreateOrder.cs
 
 - **Rowversion Concurrency Token ([Product.cs](backend/Products/Product.cs)):** `Product.Version` (`byte[]?`) is configured via `builder.Property(x => x.Version).IsRowVersion()`, mapping directly to SQL Server's auto-incrementing binary `rowversion` column.
 - **Tracked Load & Atomic Decrement:** `CreateOrder.Handler` loads all basket products as tracked EF Core entities, verifies `product.StockQuantity >= item.Quantity`, decrements `StockQuantity`, recomputes line totals and per-product `CouponCode` / `CouponDiscountPercent` discounts server-side, and commits both the `Order` insert and `Product` updates in one `SaveChangesAsync(ct)`.
-- **Conflict Guard:** If a concurrent checkout modified a product's `rowversion` first, SQL Server rejects the update and `CreateOrder.Handler` catches `DbUpdateConcurrencyException`, returning a clean `400 Bad Request` (*"Stock changed while placing your order. Please try again."*) without clearing the Redis basket or sending a false confirmation email.
+- **Conflict Guard:** If a concurrent checkout modified a product's `rowversion` first, SQL Server rejects the update and `CreateOrder.Handler` catches `DbUpdateConcurrencyException`, returning `409 Conflict` (*"Stock changed while placing your order. Please try again."*) without clearing the Redis basket or sending a false confirmation email.
+- **Idempotency & Anti-Ghost-Inventory ([IdempotencyFilter.cs](backend/Shared/IdempotencyFilter.cs), [PendingOrderExpirationJob.cs](backend/Orders/PendingOrderExpirationJob.cs)):** `POST /orders` and `POST /checkout/payment-intent` support `Idempotency-Key` via atomic Redis `SET NX` locks (replaying identical responses with `X-Idempotent-Replayed: true`, rejecting payload mismatches with `422`), plus a filtered unique index on `Order.PaymentIntentId` and a recurring Hangfire job (`expire-pending-orders`) that cancels unpaid orders after 30 minutes, restores stock, and cancels the Stripe PaymentIntent.
+- **Real Infrastructure Proof ([ConcurrencyAndReliabilityIntegrationTests.cs](backend.Tests/ConcurrencyAndReliabilityIntegrationTests.cs)):** Verified against real **SQL Server 2022 + Redis 7 Testcontainers** with a 10-way concurrent `Task.WhenAll` barrier on 2 remaining units (`2` succeed with `201`, `8` rejected with `409`/`400`, `StockQuantity == 0`).
 
 </details>
 
@@ -159,7 +161,7 @@ Live customer-to-admin concierge chat runs on SignalR (`/hubs/chat` in [ChatHub.
 <details>
 <summary><strong>▸ Deep Dive 4: JWT + 64-Byte Refresh Token Rotation & Dual-Proxy Hardening</strong></summary>
 
-- **Cryptographic Rotation ([AuthHelpers.cs](backend/Account/AuthHelpers.cs) & [RefreshTokenEndpoint.cs](backend/Account/Commands/RefreshTokenEndpoint.cs)):** Access tokens use `HmacSha512Signature` with `ClockSkew = TimeSpan.Zero`. Refresh tokens use `RandomNumberGenerator.GetBytes(64)` stored in SQL Server (`RefreshTokens`) with a 7-day lifetime. Every call to `/api/v1/auth/refresh-token` marks the old token `RevokedOn = DateTime.UtcNow`, issues a fresh pair, and writes `HttpOnly`, `SameSite=Lax`, `Secure` (on HTTPS) cookies.
+- **Cryptographic Rotation & Hashing ([AuthHelpers.cs](backend/Account/AuthHelpers.cs) & [RefreshTokenEndpoint.cs](backend/Account/Commands/RefreshTokenEndpoint.cs)):** Access tokens use `HmacSha512Signature` with `ClockSkew = TimeSpan.Zero`. Refresh tokens use `RandomNumberGenerator.GetBytes(64)` with a 7-day lifetime, stored in SQL Server (`RefreshTokens.TokenHash`) exclusively as **SHA-256 hex digests** (`TokenHasher.ComputeSha256Hex`) — never plaintext. Every call to `/api/v1/auth/refresh-token` rotates the token and revokes the entire session family via set-based `ExecuteUpdateAsync` if a revoked token is replayed.
 - **Next.js Server-Side Proxy ([api/v1/[...path]/route.ts](frontend/src/app/api/v1/%5B...path%5D/route.ts)):** Forwards all REST calls to `API_ORIGIN`, strips hop-by-hop headers, preserves multi-value `Set-Cookie` headers (`getSetCookie()`), and forwards `X-Forwarded-For`, `X-Forwarded-Proto`, `X-Forwarded-Host`, and `X-Real-Ip`.
 - **Proxy-Aware Rate Limiting & Security Headers ([Program.cs](backend/Program.cs) & [SecurityHeadersMiddleware.cs](backend/Shared/SecurityHeadersMiddleware.cs)):** `ForwardedHeadersOptions` (`ForwardLimit = 2`) lets the fixed-window IP rate limiters (**80 req / 30s** global, **15 req / 60s** `"auth"` policy) track real client IPs behind Azure's front-end proxy and Next.js proxy, paired with `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, and CSP headers.
 
@@ -177,7 +179,15 @@ Live customer-to-admin concierge chat runs on SignalR (`/hubs/chat` in [ChatHub.
 <summary><strong>▸ Deep Dive 6: Stripe PaymentIntents, Webhook Verification & Server-Side Pricing</strong></summary>
 
 - **Tamper-Proof Intent Lifecycle ([CreatePaymentIntent.cs](backend/Checkout/Commands/CreatePaymentIntent.cs)):** Reads the user's basket from Redis, reloads authoritative `Product.NewPrice` and `DeliveryMethod.Price` from SQL Server (`AsNoTracking`), computes the exact cent amount server-side, and either creates or updates the Stripe `PaymentIntent` stored on the Redis basket—automatically recreating a fresh intent if Stripe responds with `resource_missing`.
-- **Verified Async Fulfillment ([StripeWebhook.cs](backend/Checkout/Commands/StripeWebhook.cs)):** Validates `Stripe-Signature` via `EventUtility.ConstructEvent(json, signature, webhookSecret)` before transitioning matching orders to `OrderStatus.PaymentReceived` (`payment_intent.succeeded`) or `OrderStatus.PaymentFailed` (`payment_intent.payment_failed`) and queueing transactional payment status emails via Hangfire.
+- **Verified Async Fulfillment & Transactional Outbox ([StripeWebhook.cs](backend/Checkout/Commands/StripeWebhook.cs), [OutboxDispatcher.cs](backend/Shared/Outbox/OutboxDispatcher.cs)):** Validates `Stripe-Signature` via `EventUtility.ConstructEvent`, checks `ProcessedWebhookEvents` for deduplication, and returns `503 Service Unavailable` (`Retry-After: 5`) if a webhook arrives before `CreateOrder` commits so Stripe retries automatically. Order confirmations, payment status emails, and basket cleanup are persisted atomically in `OutboxMessages` within the same DB transaction and dispatched by `OutboxProcessorWorker` with exponential backoff and Dead-Letter Admin recovery (`/api/v1/admin/outbox/dead-letters`).
+
+</details>
+
+<details>
+<summary><strong>▸ Deep Dive 7: OpenTelemetry Observability, Redis Backplanes & S3/R2 Object Storage</strong></summary>
+
+- **OpenTelemetry & Correlation IDs ([Observability.cs](backend/Shared/Observability.cs)):** `CorrelationIdMiddleware` propagates `X-Correlation-Id` across HTTP responses, `ILogger` scopes, and `Activity.Current`. OpenTelemetry exports ASP.NET Core, HttpClient, EF Core, Redis traces, and custom business metrics (`curated.orders.created`, `curated.orders.concurrency_conflicts`, `curated.outbox.dispatched`) to the **.NET Aspire Dashboard** (`:18888`) via OTLP.
+- **Stateless Scale-Out ([Program.cs](backend/Program.cs), [EmailEventStream.cs](backend/Emails/EmailEventStream.cs), [ImageStorage.cs](backend/Shared/ImageStorage.cs)):** `OutputCache`, SignalR (`curated:signalr`), and SSE email notifications (`curated:email-events` Pub/Sub) share state via Redis Backplanes. Product media uses `IImageStorage` with `LocalDisk` (dev) and **S3-compatible Object Storage** (`AWSSDK.S3` for **Cloudflare R2 / MinIO / AWS S3**) plus `POST /api/v1/media/presign` for direct pre-signed uploads.
 
 </details>
 
@@ -557,6 +567,8 @@ CURATED/
 | Job ID / Method | Schedule / Trigger | Purpose |
 | :--- | :--- | :--- |
 | `EmailBackgroundJob.SendAsync` | Fire-and-forget (`3` retries: `10s`, `30s`, `60s`) | Sends verification, password-reset, order, and Stripe payment emails via MailKit and publishes live SSE status events |
+| `OutboxProcessorWorker` | `OutboxSignal` wake-up + configurable fallback poll | Dispatches `OutboxMessages` (`OrderCreated`, `OrderPaymentStatus`, `OrderExpired`) with exponential backoff & Dead-Letter recovery |
+| `expire-pending-orders` | Every 5 minutes (`*/5 * * * *`) | Cancels stale `Pending` orders (> 30m), restores `Product.StockQuantity`, and cancels the Stripe `PaymentIntent` |
 | `cleanup-expired-refresh-tokens` | `Cron.Daily` | Set-based `ExecuteDeleteAsync` purging refresh tokens expired or revoked > 30 days ago |
 | `cleanup-expired-verification-codes` | `Cron.Daily` | Set-based `ExecuteUpdateAsync` clearing 6-digit email verification codes past their 20-minute window |
 
@@ -608,6 +620,7 @@ npx expo start            # Scan QR in Expo Go, or press 'w' for Web
 | **Storefront (Next.js 15)** | `http://localhost:3002` | `http://localhost:3000` | Server-side `/api/v1/*` proxy |
 | **API & Swagger UI** | `http://localhost:8081/swagger` | `http://localhost:5239/swagger` | Stoplight Elements at `/docs` |
 | **Hangfire Dashboard** | `http://localhost:8081/hangfire` | `http://localhost:5239/hangfire` | Open in Dev; Admin-only in Prod |
+| **Aspire OTel Dashboard** | `http://localhost:18888` | — | Live distributed traces, metrics & logs |
 | **Health Check** | `http://localhost:8081/health` | `http://localhost:5239/health` | SQL Server + Redis ping |
 
 | Role | Email | Password | Access |
@@ -637,8 +650,13 @@ npx expo export --platform android && npx expo export --platform ios
 cd mobile
 node e2e/live-roles-audit.mjs
 
-# Backend .NET 10 release build verification
-dotnet build backend/api.csproj --configuration Release
+# Backend .NET 10 release build & integration tests (30 fast tests + Testcontainers SQL/Redis suite)
+dotnet build CURATED.slnx -c Release --nologo
+dotnet test CURATED.slnx -c Release --no-build --filter "Category!=Containers" --nologo
+dotnet test backend.Tests/backend.Tests.csproj -c Release --no-build --filter "Category=Containers" --nologo
+
+# k6 Load Tests (Catalog 20->200 VUs & Flash-Sale Checkout Contention)
+docker run --rm -i -v "${PWD}/load-tests:/scripts" grafana/k6 run -e BASE_URL=http://host.docker.internal:8081 /scripts/catalog-browse.js
 ```
 
 - **Web Playwright Suite (`frontend/e2e/full-site.spec.ts`):** 13 tests across Guest, Customer, and Admin verifying storefront discovery, variant selection, Redis bag mutations, auth/RBAC, checkout, 5-tab Admin operations, and zero horizontal overflow on desktop (`1280×800`) and mobile (`375×812`).

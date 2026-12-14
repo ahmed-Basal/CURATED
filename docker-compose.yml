@@ -45,8 +45,17 @@ services:
       ASPNETCORE_URLS: http://+:8080
       ConnectionStrings__DefaultConnection: Server=mssql,1433;Database=shopping_ecommerce;User Id=sa;Password=YourStrong@Passw0rd;TrustServerCertificate=True;
       ConnectionStrings__Redis: redis:6379
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://aspire-dashboard:18889
     volumes:
       - api_uploads:/app/wwwroot/images
+
+  aspire-dashboard:
+    image: mcr.microsoft.com/dotnet/aspire-dashboard:latest
+    container_name: shopping-aspire
+    ports:
+      - "18888:18888"
+    environment:
+      DOTNET_DASHBOARD_UNSECURED_ALLOW_ANONYMOUS: "true"
 
   web:
     build:

@@ -19,6 +19,7 @@ import {
 } from "@/store/api/curatedApi";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import {
+  computeNextBagQuantity,
   selectBasketItemCount,
   selectBasketItems,
   selectBasketSubtotal,
@@ -39,12 +40,13 @@ export function BagDrawerModal() {
   const [clearBasket, { isLoading: isClearing }] = useClearBasketMutation();
 
   const handleAdjust = async (item: BasketItem, delta: number) => {
+    const nextQuantity = computeNextBagQuantity(item.quantity, delta);
     try {
       await upsertItem({
         productId: item.productId,
         color: item.color ?? null,
         size: item.size ?? null,
-        quantity: delta,
+        quantity: nextQuantity,
       }).unwrap();
     } catch (err) {
       dispatch(

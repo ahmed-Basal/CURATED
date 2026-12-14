@@ -1,4 +1,5 @@
 using api.Shared;
+using FluentValidation;
 using Microsoft.AspNetCore.Identity;
 
 namespace api.Account.Commands;
@@ -14,6 +15,15 @@ public static class ActivateEmail
         string? RefreshToken = null,
         DateTime? RefreshTokenExpiration = null);
 
+    public sealed class Validator : AbstractValidator<Command>
+    {
+        public Validator()
+        {
+            RuleFor(x => x.Email).NotEmpty().EmailAddress();
+            RuleFor(x => x.Code).NotEmpty().Length(6);
+        }
+    }
+
     public sealed class Handler(
         UserManager<AppUser> userManager,
         TokenGenerator tokenGenerator,
@@ -26,15 +36,14 @@ public static class ActivateEmail
 
             var user = await userManager.FindByEmailAsync(command.Email.Trim());
             if (user is null)
-                return Result<Response>.BadRequest("User not found.");
+                return Result<Response>.BadRequest("Invalid or expired code.");
 
             if (user.EmailConfirmed)
                 return Result<Response>.Success(new Response(200, "Account already confirmed."));
 
-            if (string.IsNullOrEmpty(user.VerificationCode) ||
-                user.VerificationCode != command.Code ||
-                user.CodeExpiry is null ||
-                user.CodeExpiry < DateTime.UtcNow)
+            if (user.CodeExpiry is null ||
+                user.CodeExpiry < DateTime.UtcNow ||
+                !VerificationCodeHelper.VerifyEmailCode(user.VerificationCode, command.Code))
             {
                 return Result<Response>.BadRequest("Invalid or expired code.");
             }
@@ -54,17 +63,17 @@ public static class ActivateEmail
 
             var roles = await userManager.GetRolesAsync(user);
             var accessToken = tokenGenerator.CreateAccessToken(user, roles);
-            var refreshToken = tokenGenerator.CreateRefreshToken(user.Id);
+            var (refreshTokenEntity, rawRefreshToken) = tokenGenerator.CreateRefreshToken(user.Id);
 
-            db.RefreshTokens.Add(refreshToken);
+            db.RefreshTokens.Add(refreshTokenEntity);
             await db.SaveChangesAsync(ct);
 
             return Result<Response>.Success(new Response(
                 200,
                 "Account activated successfully.",
                 accessToken,
-                refreshToken.Token,
-                refreshToken.ExpiresOn));
+                rawRefreshToken,
+                refreshTokenEntity.ExpiresOn));
         }
     }
 
@@ -72,8 +81,8 @@ public static class ActivateEmail
     {
         public void MapEndpoint(IEndpointRouteBuilder app)
         {
-            app.MapGet("/auth/activate-email", async (
-                [AsParameters] Command command,
+            app.MapPost("/auth/activate-email", async (
+                Command command,
                 ICommandHandler<Command, Response> handler,
                 HttpContext httpContext,
                 CancellationToken ct) =>
@@ -88,16 +97,14 @@ public static class ActivateEmail
                         result.Value.RefreshTokenExpiration);
                 }
 
-                if (result.IsSuccess && result.Value is not null)
-                {
-                    return Results.Ok(new ApiResponse(result.Value.StatusCode, result.Value.Message));
-                }
-
                 return result.ToHttpResult();
             })
             .WithTags("Account")
-            .Produces<ApiResponse>()
-            .Produces<ApiResponse>(StatusCodes.Status400BadRequest);
+            .RequireRateLimiting("auth")
+            .WithValidation<Command>()
+            .Produces<Response>()
+            .Produces<ApiResponse>(StatusCodes.Status400BadRequest)
+            .ProducesValidationProblem();
         }
     }
 }

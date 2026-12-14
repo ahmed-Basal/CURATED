@@ -1,5 +1,7 @@
 using System.Net.ServerSentEvents;
 using System.Runtime.CompilerServices;
+using System.Security.Claims;
+using api.Account;
 using api.Shared;
 using Microsoft.AspNetCore.Mvc;
 
@@ -13,17 +15,28 @@ public static class StreamEmailEvents
         {
             app.MapGet("/emails/stream", Handle)
                .WithTags("Emails")
+               .RequireAuthorization()
                .WithSummary("Stream real-time email job statuses over Server-Sent Events (SSE).")
-               .Produces(StatusCodes.Status200OK, contentType: "text/event-stream");
+               .Produces(StatusCodes.Status200OK, contentType: "text/event-stream")
+               .Produces(StatusCodes.Status401Unauthorized);
         }
     }
 
     public static IResult Handle(
         [FromQuery] string? email,
+        ClaimsPrincipal user,
         EmailEventBroadcaster broadcaster,
         CancellationToken ct)
     {
-        return TypedResults.ServerSentEvents(StreamAsync(email, broadcaster, ct));
+        var isAdmin = user.IsInRole(Roles.Admin);
+        var effectiveEmail = isAdmin
+            ? (string.IsNullOrWhiteSpace(email) ? null : email.Trim())
+            : user.GetUserEmail();
+
+        if (!isAdmin && string.IsNullOrWhiteSpace(effectiveEmail))
+            return Results.Unauthorized();
+
+        return TypedResults.ServerSentEvents(StreamAsync(effectiveEmail, broadcaster, ct));
     }
 
     private static async IAsyncEnumerable<SseItem<EmailStatusEvent>> StreamAsync(

@@ -25,5 +25,7 @@ public sealed class ChatMessageConfiguration : IEntityTypeConfiguration<ChatMess
         builder.Property(x => x.SenderRole).IsRequired().HasMaxLength(32);
         builder.Property(x => x.Content).IsRequired().HasMaxLength(1500);
         builder.HasIndex(x => new { x.ConversationUserId, x.SentAt });
+        builder.HasIndex(x => new { x.ConversationUserId, x.IsRead })
+            .HasFilter("[IsRead] = 0");
     }
 }

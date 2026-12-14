@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using api.Account;
 using api.Shared;
 using Microsoft.EntityFrameworkCore;
 
@@ -6,7 +7,7 @@ namespace api.Comments.Commands;
 
 public static class DeleteComment
 {
-    public sealed record Command(int CommentId, string UserId) : ICommand<ApiResponse>;
+    public sealed record Command(int CommentId, string UserId, bool IsAdmin = false) : ICommand<ApiResponse>;
 
     public sealed class Handler(AppDbContext db) : ICommandHandler<Command, ApiResponse>
     {
@@ -19,7 +20,7 @@ public static class DeleteComment
             if (comment is null)
                 return Result<ApiResponse>.NotFound("Comment not found.");
 
-            if (comment.UserId != command.UserId)
+            if (!command.IsAdmin && comment.UserId != command.UserId)
                 return Result<ApiResponse>.Forbidden();
 
             if (comment.Replies.Count > 0)
@@ -46,13 +47,15 @@ public static class DeleteComment
                 if (string.IsNullOrEmpty(userId))
                     return Results.Unauthorized();
 
-                var result = await handler.HandleAsync(new Command(commentId, userId), ct);
+                var isAdmin = user.IsInRole(Roles.Admin);
+                var result = await handler.HandleAsync(new Command(commentId, userId, isAdmin), ct);
                 return result.ToHttpResult();
             })
             .WithTags("Comments")
             .RequireAuthorization()
             .Produces<ApiResponse>()
-            .Produces<ApiResponse>(StatusCodes.Status404NotFound);
+            .Produces<ApiResponse>(StatusCodes.Status404NotFound)
+            .Produces<ApiResponse>(StatusCodes.Status403Forbidden);
         }
     }
 }

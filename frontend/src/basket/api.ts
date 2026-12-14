@@ -23,6 +23,7 @@ export interface UpsertBasketItemRequest {
   color?: string | null;
   size?: string | null;
   quantity: number;
+  increment?: boolean;
 }
 
 export const basketApi = {

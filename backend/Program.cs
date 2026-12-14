@@ -1,9 +1,14 @@
+using System.Net;
 using System.Text;
 using System.Threading.RateLimiting;
 using api.Account;
+using api.Basket;
 using api.Chat;
+using api.Checkout.Commands;
 using api.Emails;
+using api.Orders;
 using api.Shared;
+using api.Shared.Outbox;
 using FluentValidation;
 using Hangfire;
 using Hangfire.Dashboard;
@@ -22,6 +27,9 @@ using StackExchange.Redis;
 
 var builder = WebApplication.CreateBuilder(args);
 
+var isTesting = builder.Environment.IsEnvironment("Testing");
+
+builder.AddCuratedObservability();
 builder.Configuration.AddUserSecrets<Program>();
 
 builder.Services.AddProblemDetails();
@@ -47,7 +55,9 @@ builder.Services.AddSwaggerGen(options =>
 });
 
 var sqlConnection = builder.Configuration.GetConnectionString("DefaultConnection")
-                    ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection is not configured.");
+                    ?? (isTesting
+                        ? "Server=(localdb)\\mssqllocaldb;Database=CuratedTests;Trusted_Connection=True;"
+                        : throw new InvalidOperationException("ConnectionStrings:DefaultConnection is not configured."));
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlServer(sqlConnection, sql =>
@@ -68,19 +78,22 @@ builder.Services.AddAuthentication(options =>
 })
 .AddJwtBearer(options =>
 {
-    options.RequireHttpsMetadata = false;
+    options.RequireHttpsMetadata = !builder.Environment.IsDevelopment();
     options.SaveToken = true;
 
     var secret = builder.Configuration["Token:Secret"]
                  ?? throw new InvalidOperationException("Token:Secret is not configured.");
+    var issuer = builder.Configuration["Token:Issuer"];
+    var audience = builder.Configuration["Token:Audience"] ?? issuer;
 
     options.TokenValidationParameters = new TokenValidationParameters
     {
         ValidateIssuerSigningKey = true,
         IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secret)),
         ValidateIssuer = true,
-        ValidIssuer = builder.Configuration["Token:Issuer"],
-        ValidateAudience = false,
+        ValidIssuer = issuer,
+        ValidateAudience = !string.IsNullOrWhiteSpace(audience),
+        ValidAudience = audience,
         ValidateLifetime = true,
         ClockSkew = TimeSpan.Zero
     };
@@ -104,28 +117,45 @@ builder.Services.AddAuthentication(options =>
 builder.Services.AddAuthorizationBuilder()
     .AddPolicy("AdminOnly", policy => policy.RequireRole(Roles.Admin));
 
+var disableRateLimiting = isTesting && builder.Configuration.GetValue<bool>("RateLimiting:Disabled", false);
+var authRateLimitPermit = builder.Configuration.GetValue<int>("RateLimiting:AuthPermitLimit", 15);
+var globalRateLimitPermit = builder.Configuration.GetValue<int>("RateLimiting:GlobalPermitLimit", 80);
+
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+    if (disableRateLimiting)
+    {
+        options.AddPolicy("auth", _ => RateLimitPartition.GetNoLimiter("testing"));
+        return;
+    }
 
     options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
     {
         var ip = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
         return RateLimitPartition.GetFixedWindowLimiter(ip, _ => new FixedWindowRateLimiterOptions
         {
-            PermitLimit = 80,
+            PermitLimit = globalRateLimitPermit,
             Window = TimeSpan.FromSeconds(30),
             QueueLimit = 0
         });
     });
 
-    options.AddFixedWindowLimiter("auth", limiter =>
+    options.AddPolicy("auth", context =>
     {
-        limiter.PermitLimit = 15;
-        limiter.Window = TimeSpan.FromSeconds(60);
-        limiter.QueueLimit = 0;
+        var ip = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        return RateLimitPartition.GetFixedWindowLimiter($"auth:{ip}", _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = authRateLimitPermit,
+            Window = TimeSpan.FromSeconds(60),
+            QueueLimit = 0
+        });
     });
 });
+
+var redisConnectionString = builder.Configuration.GetConnectionString("Redis") ?? "localhost:6379";
+var enableRedisBackplane = !isTesting && builder.Configuration.GetValue<bool>("Redis:EnableBackplane", true);
 
 builder.Services.AddOutputCache(options =>
 {
@@ -133,12 +163,36 @@ builder.Services.AddOutputCache(options =>
         policy.Expire(TimeSpan.FromSeconds(30)).Tag("catalog"));
 });
 
+if (enableRedisBackplane)
+{
+    builder.Services.AddStackExchangeRedisOutputCache(options =>
+    {
+        options.ConfigurationOptions = ParseRedisConfiguration(redisConnectionString);
+        options.InstanceName = "curated:oc:";
+    });
+}
+
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-    options.KnownNetworks.Clear();
-    options.KnownProxies.Clear();
     options.ForwardLimit = 2;
+
+    // Only trust explicitly configured proxies/networks (or opt-in managed cloud ingress).
+    // Never unconditionally clear KnownProxies/KnownNetworks for direct public internet requests.
+    if (builder.Configuration.GetValue<bool>("ForwardedHeaders:TrustAllProxies", false))
+    {
+        options.KnownIPNetworks.Clear();
+        options.KnownProxies.Clear();
+    }
+    else
+    {
+        var knownProxies = builder.Configuration.GetSection("ForwardedHeaders:KnownProxies").Get<string[]>() ?? [];
+        foreach (var proxy in knownProxies)
+        {
+            if (IPAddress.TryParse(proxy, out var ip))
+                options.KnownProxies.Add(ip);
+        }
+    }
 });
 
 builder.Services.AddCors(options =>
@@ -146,32 +200,40 @@ builder.Services.AddCors(options =>
     var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
     options.AddPolicy("CorsPolicy", policy =>
     {
-        if (builder.Environment.IsDevelopment() || allowedOrigins.Length == 0)
+        if (builder.Environment.IsDevelopment())
         {
-            policy.SetIsOriginAllowed(_ => true);
+            policy.SetIsOriginAllowed(_ => true)
+                  .AllowAnyHeader()
+                  .AllowAnyMethod()
+                  .AllowCredentials();
+        }
+        else if (allowedOrigins.Length > 0)
+        {
+            policy.WithOrigins(allowedOrigins)
+                  .AllowAnyHeader()
+                  .AllowAnyMethod()
+                  .AllowCredentials();
         }
         else
         {
-            policy.WithOrigins(allowedOrigins);
+            // Fail closed in non-Development environments if Cors:AllowedOrigins is omitted.
+            policy.SetIsOriginAllowed(_ => false);
         }
-        policy.AllowAnyHeader()
-              .AllowAnyMethod()
-              .AllowCredentials();
     });
 });
 
 builder.Services.AddSingleton<IConnectionMultiplexer>(_ =>
-{
-    var redisConnection = builder.Configuration.GetConnectionString("Redis") ?? "localhost:6379";
-    return ConnectionMultiplexer.Connect(ParseRedisConfiguration(redisConnection));
-});
+    ConnectionMultiplexer.Connect(ParseRedisConfiguration(redisConnectionString)));
+builder.Services.AddScoped<IBasketStore, RedisBasketStore>();
+builder.Services.AddScoped<IIdempotencyStore, RedisIdempotencyStore>();
+builder.Services.AddScoped<IPaymentIntentGateway, StripePaymentIntentGateway>();
 
 builder.Services.AddHealthChecks()
     .AddCheck<SqlServerHealthCheck>("sqlserver")
     .AddCheck<RedisHealthCheck>("redis");
 
-var useInMemoryHangfire = builder.Configuration.GetValue<bool>("Hangfire:UseInMemory", false);
-var canUseSqlServer = !builder.Environment.IsDevelopment() || CanConnectToSqlServer(sqlConnection);
+var useInMemoryHangfire = isTesting || builder.Configuration.GetValue<bool>("Hangfire:UseInMemory", false);
+var canUseSqlServer = !isTesting && (!builder.Environment.IsDevelopment() || CanConnectToSqlServer(sqlConnection));
 builder.Services.AddHangfire(config =>
 {
     config.SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
@@ -183,15 +245,47 @@ builder.Services.AddHangfire(config =>
     else
         config.UseInMemoryStorage();
 });
-builder.Services.AddHangfireServer();
+
+if (!isTesting)
+{
+    builder.Services.AddHangfireServer();
+}
 
 builder.Services.AddSingleton<ImageStorage>();
-builder.Services.AddSingleton<EmailEventBroadcaster>();
-builder.Services.AddSignalR();
+if (string.Equals(builder.Configuration["Storage:Provider"], "S3", StringComparison.OrdinalIgnoreCase))
+{
+    builder.Services.AddSingleton<IImageStorage, S3ObjectImageStorage>();
+}
+else
+{
+    builder.Services.AddSingleton<IImageStorage>(sp => sp.GetRequiredService<ImageStorage>());
+}
+
+builder.Services.AddSingleton(sp =>
+    new EmailEventBroadcaster(
+        enableRedisBackplane ? sp.GetService<IConnectionMultiplexer>() : null,
+        enableRedisBackplane));
+builder.Services.AddSingleton<OutboxSignal>();
+builder.Services.AddScoped<OutboxDispatcher>();
+if (!isTesting)
+{
+    builder.Services.AddHostedService<OutboxProcessorWorker>();
+}
+
+var signalR = builder.Services.AddSignalR();
+if (enableRedisBackplane)
+{
+    signalR.AddStackExchangeRedis(options =>
+    {
+        options.Configuration = ParseRedisConfiguration(redisConnectionString);
+        options.Configuration.ChannelPrefix = RedisChannel.Literal("curated:signalr");
+    });
+}
 builder.Services.AddScoped<TokenGenerator>();
 builder.Services.AddScoped<IEmailService, EmailService>();
 builder.Services.AddScoped<EmailBackgroundJob>();
 builder.Services.AddScoped<ExpiredTokenCleanupJob>();
+builder.Services.AddScoped<PendingOrderExpirationJob>();
 builder.Services.AddCqrsHandlers(typeof(Program).Assembly);
 builder.Services.AddEndpoints(typeof(Program).Assembly);
 
@@ -203,6 +297,7 @@ if (useInMemoryHangfire || !canUseSqlServer)
 }
 
 app.UseForwardedHeaders();
+app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseExceptionHandler();
 app.UseMiddleware<SecurityHeadersMiddleware>();
 app.UseRateLimiter();
@@ -251,7 +346,7 @@ if (app.Environment.IsDevelopment() || builder.Configuration.GetValue<bool>("Swa
 }
 
 app.UseStaticFiles();
-if (!string.Equals(Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER"), "true", StringComparison.OrdinalIgnoreCase))
+if (!isTesting && !string.Equals(Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER"), "true", StringComparison.OrdinalIgnoreCase))
 {
     app.UseHttpsRedirection();
 }
@@ -286,21 +381,42 @@ app.MapHealthChecks("/health", new HealthCheckOptions
     }
 });
 
+app.Use(async (context, next) =>
+{
+    if (context.Request.Headers.ContainsKey("Idempotency-Key"))
+    {
+        context.Request.EnableBuffering();
+    }
+
+    await next();
+});
+
 app.MapEndpoints();
 app.MapHub<ChatHub>("/hubs/chat");
 
-using (var scope = app.Services.CreateScope())
+if (!isTesting)
 {
-    var recurringJobs = scope.ServiceProvider.GetRequiredService<IRecurringJobManager>();
-    recurringJobs.AddOrUpdate<ExpiredTokenCleanupJob>(
-        "cleanup-expired-refresh-tokens",
-        job => job.CleanupAsync(CancellationToken.None),
-        Cron.Daily);
+    using (var scope = app.Services.CreateScope())
+    {
+        var recurringJobs = scope.ServiceProvider.GetRequiredService<IRecurringJobManager>();
+        recurringJobs.AddOrUpdate<ExpiredTokenCleanupJob>(
+            "cleanup-expired-refresh-tokens",
+            job => job.CleanupAsync(CancellationToken.None),
+            Cron.Daily);
 
-    recurringJobs.AddOrUpdate<ExpiredTokenCleanupJob>(
-        "cleanup-expired-verification-codes",
-        job => job.CleanupExpiredVerificationCodesAsync(CancellationToken.None),
-        Cron.Daily);
+        recurringJobs.AddOrUpdate<ExpiredTokenCleanupJob>(
+            "cleanup-expired-verification-codes",
+            job => job.CleanupExpiredVerificationCodesAsync(CancellationToken.None),
+            Cron.Daily);
+
+        if (builder.Configuration.GetValue<bool>("Orders:EnableExpirationJob", true))
+        {
+            recurringJobs.AddOrUpdate<PendingOrderExpirationJob>(
+                "expire-pending-orders",
+                job => job.ExpireAsync(CancellationToken.None),
+                "*/5 * * * *");
+        }
+    }
 }
 
 if (canUseSqlServer)
@@ -315,7 +431,9 @@ if (canUseSqlServer)
         }
         catch (Exception ex)
         {
-            app.Logger.LogError(ex, "Automatic EF Core migration failed at startup.");
+            app.Logger.LogCritical(ex, "Automatic EF Core migration failed at startup.");
+            if (!app.Environment.IsDevelopment())
+                throw;
         }
     }
 
@@ -391,3 +509,5 @@ sealed class AdminDashboardAuthorizationFilter : IDashboardAuthorizationFilter
         return user.Identity?.IsAuthenticated == true && user.IsInRole(Roles.Admin);
     }
 }
+
+public partial class Program;

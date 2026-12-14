@@ -75,8 +75,8 @@ export function CheckoutPage() {
   const paymentMutation = useMutation({
     mutationFn: () =>
       checkoutApi.createPaymentIntent({
-        basketId: basket?.id,
         deliveryMethodId: activeDeliveryId,
+        couponCode: appliedCoupon?.valid ? appliedCoupon.code : null,
       }),
     onSuccess: (res) => {
       setIntentSecret(res.clientSecret);
@@ -203,25 +203,37 @@ export function CheckoutPage() {
                     )}
                   </div>
                   <div>
-                    <label className="text-[11px] font-medium text-[#52525B]">City</label>
+                    <label htmlFor="checkout-city" className="text-[11px] font-medium text-[#52525B]">City</label>
                     <input
+                      id="checkout-city"
                       {...register("city")}
                       className="mt-1 h-10 w-full rounded-full border border-[#EAEAE6] bg-[#FAFAF8] px-4 text-xs"
                     />
+                    {errors.city && (
+                      <p className="mt-1 text-[11px] text-[#D14949]">{errors.city.message}</p>
+                    )}
                   </div>
                   <div>
-                    <label className="text-[11px] font-medium text-[#52525B]">State</label>
+                    <label htmlFor="checkout-state" className="text-[11px] font-medium text-[#52525B]">State</label>
                     <input
+                      id="checkout-state"
                       {...register("state")}
                       className="mt-1 h-10 w-full rounded-full border border-[#EAEAE6] bg-[#FAFAF8] px-4 text-xs"
                     />
+                    {errors.state && (
+                      <p className="mt-1 text-[11px] text-[#D14949]">{errors.state.message}</p>
+                    )}
                   </div>
                   <div className="sm:col-span-2">
-                    <label className="text-[11px] font-medium text-[#52525B]">Zip Code</label>
+                    <label htmlFor="checkout-zip" className="text-[11px] font-medium text-[#52525B]">Zip Code</label>
                     <input
+                      id="checkout-zip"
                       {...register("zipCode")}
                       className="mt-1 h-10 w-full rounded-full border border-[#EAEAE6] bg-[#FAFAF8] px-4 text-xs"
                     />
+                    {errors.zipCode && (
+                      <p className="mt-1 text-[11px] text-[#D14949]">{errors.zipCode.message}</p>
+                    )}
                   </div>
                 </div>
               </section>

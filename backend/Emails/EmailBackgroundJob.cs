@@ -59,7 +59,17 @@ public sealed class EmailBackgroundJob(
         string htmlBody)
     {
         var trackingId = Guid.NewGuid().ToString("N");
+        return EnqueueWithTrackingId(jobs, broadcaster, trackingId, to, subject, htmlBody);
+    }
 
+    public static string EnqueueWithTrackingId(
+        IBackgroundJobClient jobs,
+        EmailEventBroadcaster broadcaster,
+        string trackingId,
+        string to,
+        string subject,
+        string htmlBody)
+    {
         jobs.Enqueue<EmailBackgroundJob>(job =>
             job.SendAsync(trackingId, to, subject, htmlBody, CancellationToken.None));
 

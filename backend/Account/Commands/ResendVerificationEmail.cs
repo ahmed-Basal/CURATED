@@ -37,7 +37,7 @@ public static class ResendVerificationEmail
                 return Result<Response>.BadRequest("Account is already confirmed.");
 
             var code = RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
-            user.VerificationCode = code;
+            user.VerificationCode = VerificationCodeHelper.FormatEmailCode(code);
             user.CodeExpiry = DateTime.UtcNow.AddMinutes(20);
 
             await userManager.UpdateAsync(user);

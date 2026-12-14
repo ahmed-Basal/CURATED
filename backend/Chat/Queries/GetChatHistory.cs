@@ -21,6 +21,8 @@ public static class GetChatHistory
         {
             app.MapGet("/chat/messages", async (
                 string? userId,
+                int? beforeId,
+                int? limit,
                 ClaimsPrincipal user,
                 AppDbContext db,
                 CancellationToken ct) =>
@@ -34,11 +36,19 @@ public static class GetChatHistory
                     ? userId.Trim()
                     : currentUserId;
 
-                var messages = await db.ChatMessages
+                var take = Math.Clamp(limit ?? 100, 1, 100);
+
+                var query = db.ChatMessages
                     .AsNoTracking()
-                    .Where(m => m.ConversationUserId == targetId)
-                    .OrderBy(m => m.SentAt)
-                    .Take(100)
+                    .Where(m => m.ConversationUserId == targetId);
+
+                if (beforeId.HasValue && beforeId.Value > 0)
+                    query = query.Where(m => m.Id < beforeId.Value);
+
+                // Fetch the LATEST N messages, then return them in ascending chronological order.
+                var latestDescending = await query
+                    .OrderByDescending(m => m.Id)
+                    .Take(take)
                     .Select(m => new ChatHub.ChatMessageDto(
                         m.Id,
                         m.ConversationUserId,
@@ -50,7 +60,8 @@ public static class GetChatHistory
                         m.IsRead))
                     .ToListAsync(ct);
 
-                return Results.Ok(messages);
+                latestDescending.Reverse();
+                return Results.Ok(latestDescending);
             })
             .WithTags("Chat")
             .RequireAuthorization()
@@ -69,7 +80,7 @@ public static class GetChatHistory
                     .Select(g => new
                     {
                         UserId = g.Key,
-                        LastMessage = g.OrderByDescending(m => m.SentAt).Select(m => m.Content).FirstOrDefault() ?? "",
+                        LastMessage = g.OrderByDescending(m => m.Id).Select(m => m.Content).FirstOrDefault() ?? "",
                         LastSentAt = g.Max(m => m.SentAt),
                         UnreadCount = g.Count(m => !m.IsRead && m.SenderId != adminId)
                     })

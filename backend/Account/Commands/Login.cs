@@ -36,32 +36,35 @@ public static class Login
             if (user is null)
                 return Result<Response>.BadRequest("Invalid email or password.");
 
+            var signInResult = await signInManager.CheckPasswordSignInAsync(user, command.Password, lockoutOnFailure: true);
+            if (signInResult.IsLockedOut)
+                return Result<Response>.BadRequest("Account is temporarily locked due to failed sign-in attempts. Please try again later.");
+
+            if (!signInResult.Succeeded)
+                return Result<Response>.BadRequest("Invalid email or password.");
+
+            if (!user.EmailConfirmed)
+                return Result<Response>.BadRequest("Please confirm your email address.");
+
             if (user.IsFirstLogin)
             {
                 user.IsFirstLogin = false;
                 await userManager.UpdateAsync(user);
             }
 
-            if (!user.EmailConfirmed)
-                return Result<Response>.BadRequest("Please confirm your email address.");
-
-            var signInResult = await signInManager.CheckPasswordSignInAsync(user, command.Password, lockoutOnFailure: true);
-            if (!signInResult.Succeeded)
-                return Result<Response>.BadRequest("Invalid email or password.");
-
             var roles = await userManager.GetRolesAsync(user);
             var accessToken = tokenGenerator.CreateAccessToken(user, roles);
-            var refreshToken = tokenGenerator.CreateRefreshToken(user.Id);
+            var (refreshTokenEntity, rawRefreshToken) = tokenGenerator.CreateRefreshToken(user.Id);
 
-            db.RefreshTokens.Add(refreshToken);
+            db.RefreshTokens.Add(refreshTokenEntity);
             await db.SaveChangesAsync(ct);
 
             return Result<Response>.Success(new Response(
                 true,
                 "Login successful.",
                 accessToken,
-                refreshToken.Token,
-                refreshToken.ExpiresOn));
+                rawRefreshToken,
+                refreshTokenEntity.ExpiresOn));
         }
     }
 

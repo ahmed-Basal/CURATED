@@ -25,20 +25,22 @@ CURATED/
 │   ├── Dockerfile                           # Multi-stage .NET 10 SDK → ASP.NET 10 runtime (:8080)
 │   ├── Program.cs                           # Composition root, middleware pipeline, retry policies & seeders
 │   ├── Shared/                              # AppDbContext, Cqrs, Result, IEndpoint, ValidationFilter,
+│   │                                        # IdempotencyFilter, Observability (OTel + CorrelationId),
+│   │                                        # Outbox/ (OutboxMessage, OutboxSignal, OutboxDispatcher, Worker, Admin),
 │   │                                        # HealthChecks, SecurityHeadersMiddleware, GlobalExceptionHandler,
-│   │                                        # ImageStorage, CatalogSeeder, Migrations/ (InitialSqlServer)
-│   ├── Account/                             # AppUser, Address, RefreshToken, AuthHelpers (TokenGenerator &
-│   │                                        # AuthCookieHelper), RoleSeeder, ExpiredTokenCleanupJob, Commands/ & Queries/
+│   │                                        # ImageStorage (LocalDisk + S3/R2), CatalogSeeder, Migrations/
+│   ├── Account/                             # AppUser, Address, RefreshToken (TokenHash), AuthHelpers (TokenHasher,
+│   │                                        # TokenGenerator, AuthCookieHelper), RoleSeeder, ExpiredTokenCleanupJob
 │   ├── Basket/                              # CustomerBasket, BasketRedisStore (3-day TTL), Commands/ & Queries/
 │   ├── Categories/                          # Category entity, Commands/ & Queries/
-│   ├── Chat/                                # ChatMessage, ChatHub (SignalR /hubs/chat), Queries/GetChatHistory
-│   ├── Checkout/                            # DeliveryMethod, Commands/ (CreatePaymentIntent, StripeWebhook)
+│   ├── Chat/                                # ChatMessage, ChatHub (SignalR /hubs/chat, ExecuteUpdateAsync), Queries/
+│   ├── Checkout/                            # DeliveryMethod, ProcessedWebhookEvent, Commands/ (CreatePaymentIntent, StripeWebhook)
 │   ├── Comments/                            # Comment entity, Commands/ & Queries/
 │   ├── Emails/                              # EmailService (MailKit), EmailBackgroundJob, EmailEventBroadcaster
-│   │                                        # (bounded Channel<T>), Commands/ & Queries/StreamEmailEvents (SSE)
+│   │                                        # (bounded Channel<T> + Redis Pub/Sub), Commands/ & Queries/StreamEmailEvents (SSE)
 │   ├── Favorites/                           # Favorite entity, Commands/ToggleFavorite & Queries/GetMyFavorites
-│   ├── Orders/                              # Order, OrderItem, ShippingAddress, Commands/CreateOrder & Queries/
-│   └── Products/                            # Product (SQL Server rowversion Version), Photo, Commands/ & Queries/
+│   ├── Orders/                              # Order, OrderItem, ShippingAddress, PendingOrderExpirationJob, Commands/ & Queries/
+│   └── Products/                            # Product (SQL Server rowversion Version), Photo, Commands/ (incl. CreatePresignedUpload) & Queries/
 ├── frontend/                                # Next.js 15.3 App Router + Server-Side Proxy (output: "standalone")
 │   ├── Dockerfile                           # Multi-stage Node 22 Alpine standalone build
 │   ├── next.config.ts                       # output: "standalone", unoptimized images
@@ -89,7 +91,8 @@ CURATED/
 
 ### 2. Order Integrity, Optimistic Concurrency & Payment Verification
 
-- **SQL Server `rowversion` Stock Protection (`Product.cs` & `CreateOrder.cs`):** `Product.Version` (`byte[]?`) is mapped via `.IsRowVersion()`. `CreateOrder.Handler` loads products tracked (without `AsNoTracking()`), validates `product.StockQuantity >= item.Quantity`, decrements stock, and commits inside a single `SaveChangesAsync()`. If two checkouts race on the last unit, SQL Server rejects the stale `rowversion` and `DbUpdateConcurrencyException` returns a clean error instead of overselling stock.
+- **SQL Server `rowversion` Stock Protection (`Product.cs` & `CreateOrder.cs`):** `Product.Version` (`byte[]?`) is mapped via `.IsRowVersion()`. `CreateOrder.Handler` loads products tracked (without `AsNoTracking()`), validates `product.StockQuantity >= item.Quantity`, decrements stock, and commits inside an atomic `ExecutionStrategy` transaction alongside an `OutboxMessage`. If two checkouts race on the last unit, SQL Server rejects the stale `rowversion` and `DbUpdateConcurrencyException` returns `409 Conflict` instead of overselling stock.
+- **Idempotency Keys, Expiration & Webhook Race Protection:** `IdempotencyEndpointFilter` (`RedisIdempotencyStore` `SET NX` / `422` payload mismatch) protects `POST /orders` and `POST /checkout/payment-intent`. `PendingOrderExpirationJob` cancels stale `Pending` orders (>30m), restores inventory, and cancels Stripe intents. `StripeWebhook` deduplicates via `ProcessedWebhookEvents` and returns `503 Retry-After: 5` if a webhook arrives before `CreateOrder` commits.
 - **Server-Side Pricing & Coupon Computation:** Neither `CreatePaymentIntent` nor `CreateOrder` trusts client-supplied totals. Both reload authoritative `Product.NewPrice`, `DeliveryMethod.Price`, and per-product `CouponCode`/`CouponDiscountPercent` directly from SQL Server.
 - **Stripe PaymentIntents & Webhook Verification (`CreatePaymentIntent.cs` & `StripeWebhook.cs`):**
   - `CreatePaymentIntent` persists `PaymentIntentId` and `ClientSecret` on the customer's Redis basket and updates the existing intent when quantities or delivery methods change (automatically recreating the intent if Stripe returns `resource_missing`).

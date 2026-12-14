@@ -1,7 +1,7 @@
 using System.Security.Claims;
 using api.Shared;
+using FluentValidation;
 using Microsoft.EntityFrameworkCore;
-using StackExchange.Redis;
 
 namespace api.Basket.Commands;
 
@@ -12,7 +12,8 @@ public static class UpsertBasketItem
         string? ProductName,
         string? Color,
         string? Size,
-        int Quantity);
+        int Quantity,
+        bool Increment = false);
 
     public sealed record Command(
         string UserId,
@@ -20,7 +21,8 @@ public static class UpsertBasketItem
         string? ProductName,
         string? Color,
         string? Size,
-        int Quantity) : ICommand<Response>;
+        int Quantity,
+        bool Increment = false) : ICommand<Response>;
 
     public sealed record ItemResponse(
         int ProductId,
@@ -33,7 +35,21 @@ public static class UpsertBasketItem
 
     public sealed record Response(string Id, IReadOnlyList<ItemResponse> Items);
 
-    public sealed class Handler(AppDbContext db, IConnectionMultiplexer redis)
+    public sealed class Validator : AbstractValidator<Request>
+    {
+        public Validator()
+        {
+            RuleFor(x => x)
+                .Must(x => (x.ProductId.HasValue && x.ProductId.Value > 0) || !string.IsNullOrWhiteSpace(x.ProductName))
+                .WithMessage("Either a valid ProductId or ProductName is required.");
+
+            RuleFor(x => x.Quantity).InclusiveBetween(-99, 99);
+            RuleFor(x => x.Color).MaximumLength(50).When(x => x.Color is not null);
+            RuleFor(x => x.Size).MaximumLength(50).When(x => x.Size is not null);
+        }
+    }
+
+    public sealed class Handler(AppDbContext db, IBasketStore basketStore)
         : ICommandHandler<Command, Response>
     {
         public async Task<Result<Response>> HandleAsync(Command command, CancellationToken ct = default)
@@ -52,7 +68,19 @@ public static class UpsertBasketItem
             var normalizedColor = string.IsNullOrWhiteSpace(command.Color) ? null : command.Color.Trim();
             var normalizedSize = string.IsNullOrWhiteSpace(command.Size) ? null : command.Size.Trim();
 
-            var basket = await BasketRedisStore.GetAsync(redis, command.UserId)
+            if (normalizedColor is not null && product.Colors.Count > 0 &&
+                !product.Colors.Any(c => string.Equals(c, normalizedColor, StringComparison.OrdinalIgnoreCase)))
+            {
+                return Result<Response>.BadRequest($"Color '{normalizedColor}' is not available for '{product.Name}'.");
+            }
+
+            if (normalizedSize is not null && product.Sizes.Count > 0 &&
+                !product.Sizes.Any(s => string.Equals(s, normalizedSize, StringComparison.OrdinalIgnoreCase)))
+            {
+                return Result<Response>.BadRequest($"Size '{normalizedSize}' is not available for '{product.Name}'.");
+            }
+
+            var basket = await basketStore.GetAsync(command.UserId, ct)
                          ?? new CustomerBasket { Id = command.UserId };
 
             var existingItem = basket.Items.FirstOrDefault(x =>
@@ -60,14 +88,24 @@ public static class UpsertBasketItem
                 string.Equals(x.Color, normalizedColor, StringComparison.OrdinalIgnoreCase) &&
                 string.Equals(x.Size, normalizedSize, StringComparison.OrdinalIgnoreCase));
 
-            if (command.Quantity <= 0)
+            var targetQuantity = command.Increment
+                ? (existingItem?.Quantity ?? 0) + command.Quantity
+                : command.Quantity;
+
+            if (targetQuantity <= 0)
             {
                 if (existingItem is not null)
                     basket.Items.Remove(existingItem);
             }
             else
             {
-                if (product.StockQuantity < command.Quantity)
+                // Enforce aggregate stock across all variants of the same product in the basket.
+                var otherVariantsQty = basket.Items
+                    .Where(x => !ReferenceEquals(x, existingItem) &&
+                                (x.ProductId == product.Id || x.Name.Equals(product.Name, StringComparison.OrdinalIgnoreCase)))
+                    .Sum(x => x.Quantity);
+
+                if (product.StockQuantity < otherVariantsQty + targetQuantity)
                 {
                     return Result<Response>.BadRequest(
                         $"Insufficient stock for '{product.Name}'. Available: {product.StockQuantity}.");
@@ -79,7 +117,7 @@ public static class UpsertBasketItem
                     existingItem.Name = product.Name;
                     existingItem.Color = normalizedColor;
                     existingItem.Size = normalizedSize;
-                    existingItem.Quantity = command.Quantity;
+                    existingItem.Quantity = targetQuantity;
                     existingItem.Price = product.NewPrice;
                     existingItem.PictureUrl = product.Photos.FirstOrDefault()?.ImageName ?? existingItem.PictureUrl;
                 }
@@ -93,12 +131,16 @@ public static class UpsertBasketItem
                         PictureUrl = product.Photos.FirstOrDefault()?.ImageName ?? string.Empty,
                         Color = normalizedColor,
                         Size = normalizedSize,
-                        Quantity = command.Quantity
+                        Quantity = targetQuantity
                     });
                 }
             }
 
-            await BasketRedisStore.SaveAsync(redis, basket);
+            // Invalidate any previously created Stripe intent so totals are always recomputed accurately.
+            basket.PaymentIntentId = null;
+            basket.ClientSecret = null;
+
+            await basketStore.SaveAsync(basket, ct);
 
             return Result<Response>.Success(new Response(
                 basket.Id,
@@ -133,13 +175,16 @@ public static class UpsertBasketItem
                     request.ProductName,
                     request.Color,
                     request.Size,
-                    request.Quantity), ct);
+                    request.Quantity,
+                    request.Increment), ct);
                 return result.ToHttpResult();
             })
             .WithTags("Basket")
             .RequireAuthorization()
+            .WithValidation<Request>()
             .Produces<Response>()
-            .Produces<ApiResponse>(StatusCodes.Status404NotFound);
+            .Produces<ApiResponse>(StatusCodes.Status404NotFound)
+            .ProducesValidationProblem();
         }
     }
 }

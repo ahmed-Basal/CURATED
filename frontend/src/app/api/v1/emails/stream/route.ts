@@ -11,9 +11,17 @@ export async function GET(request: NextRequest) {
     targetUrl.searchParams.set("email", email);
   }
 
+  const upstreamHeaders: Record<string, string> = {
+    Accept: "text/event-stream",
+  };
+  const cookieHeader = request.headers.get("cookie");
+  if (cookieHeader) upstreamHeaders["cookie"] = cookieHeader;
+  const authHeader = request.headers.get("authorization");
+  if (authHeader) upstreamHeaders["authorization"] = authHeader;
+
   try {
     const upstream = await fetch(targetUrl, {
-      headers: { Accept: "text/event-stream" },
+      headers: upstreamHeaders,
       cache: "no-store",
       signal: request.signal,
     });

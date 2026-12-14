@@ -15,7 +15,8 @@ public static class RevokeToken
             if (string.IsNullOrWhiteSpace(command.Token))
                 return Result<ApiResponse>.BadRequest("Token is required.");
 
-            var refreshToken = await db.RefreshTokens.SingleOrDefaultAsync(r => r.Token == command.Token, ct);
+            var tokenHash = TokenHasher.ComputeSha256Hex(command.Token);
+            var refreshToken = await db.RefreshTokens.SingleOrDefaultAsync(r => r.TokenHash == tokenHash, ct);
             if (refreshToken is null || !refreshToken.IsActive)
                 return Result<ApiResponse>.BadRequest("Token is invalid or already revoked.");
 
@@ -39,12 +40,11 @@ public static class RevokeToken
                 var token = httpContext.Request.Cookies["refreshToken"] ?? request?.Token;
                 var result = await handler.HandleAsync(new Command(token), ct);
 
-                if (result.IsSuccess)
-                    AuthCookieHelper.ClearAuthCookies(httpContext);
-
+                AuthCookieHelper.ClearAuthCookies(httpContext);
                 return result.ToHttpResult();
             })
             .WithTags("Account")
+            .RequireRateLimiting("auth")
             .Produces<ApiResponse>()
             .Produces<ApiResponse>(StatusCodes.Status400BadRequest);
         }

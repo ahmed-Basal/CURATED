@@ -1,16 +1,27 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { Minus, Plus, ShoppingBag, Trash2, X } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { basketApi } from "@/basket/api";
 import { accountApi } from "@/account/api";
-import { formatUsd } from "@/shared/apiClient";
+import { ApiError, formatUsd } from "@/shared/apiClient";
 import { useUiStore } from "@/shared/store";
 
 export function BasketDrawer() {
   const { basketOpen, closeBasket } = useUiStore();
   const queryClient = useQueryClient();
+  const [bagError, setBagError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!basketOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") closeBasket();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [basketOpen, closeBasket]);
 
   const { data: user } = useQuery({
     queryKey: ["account", "me"],
@@ -29,14 +40,22 @@ export function BasketDrawer() {
   const upsertMutation = useMutation({
     mutationFn: basketApi.upsertItem,
     onSuccess: (updated) => {
+      setBagError(null);
       queryClient.setQueryData(["basket"], updated);
+    },
+    onError: (err) => {
+      setBagError(err instanceof ApiError ? err.message : "Could not update item quantity.");
     },
   });
 
   const clearMutation = useMutation({
     mutationFn: basketApi.clear,
     onSuccess: () => {
+      setBagError(null);
       queryClient.setQueryData(["basket"], { id: user?.id ?? "", items: [] });
+    },
+    onError: (err) => {
+      setBagError(err instanceof ApiError ? err.message : "Could not clear your bag.");
     },
   });
 
@@ -47,7 +66,15 @@ export function BasketDrawer() {
   const totalQty = items.reduce((sum, item) => sum + item.quantity, 0);
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/35 backdrop-blur-[2px]">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Shopping Bag"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) closeBasket();
+      }}
+      className="fixed inset-0 z-50 flex justify-end bg-black/35 backdrop-blur-[2px]"
+    >
       <div className="flex h-full w-full max-w-md flex-col bg-white shadow-2xl">
         <div className="flex items-center justify-between border-b border-[#EAEAE6] px-6 py-5">
           <div className="flex items-center gap-2.5">
@@ -67,6 +94,15 @@ export function BasketDrawer() {
         </div>
 
         <div className="flex-1 overflow-y-auto px-6 py-5">
+          {bagError && (
+            <div
+              role="alert"
+              className="mb-4 rounded-2xl border border-[#D14949]/30 bg-[#FEF2F2] px-4 py-2.5 text-xs text-[#D14949]"
+            >
+              {bagError}
+            </div>
+          )}
+
           {!user ? (
             <div className="flex h-full flex-col items-center justify-center text-center">
               <p className="text-sm text-[#52525B]">Sign in to view and manage your shopping bag.</p>
@@ -197,7 +233,7 @@ export function BasketDrawer() {
               </span>
             </div>
             <p className="mt-1 text-xs text-[#71717A]">
-              Shipping calculated at checkout (DHL $15 / Express $121).
+              Shipping methods and promotional discounts are calculated at checkout.
             </p>
             <div className="mt-4 flex flex-col gap-2">
               <Link

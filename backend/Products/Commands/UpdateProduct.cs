@@ -31,6 +31,7 @@ public static class UpdateProduct
     {
         public Validator()
         {
+            RuleFor(x => x.Name).MaximumLength(200).When(x => x.Name is not null);
             RuleFor(x => x.Brand).MaximumLength(100).When(x => x.Brand is not null);
             RuleFor(x => x.Material).MaximumLength(200).When(x => x.Material is not null);
             RuleFor(x => x.NewPrice).GreaterThan(0).When(x => x.NewPrice.HasValue);
@@ -42,7 +43,7 @@ public static class UpdateProduct
         }
     }
 
-    public sealed class Handler(AppDbContext db, ImageStorage imageStorage, IOutputCacheStore cache)
+    public sealed class Handler(AppDbContext db, IImageStorage imageStorage, IOutputCacheStore cache)
         : ICommandHandler<Command, ApiResponse>
     {
         public async Task<Result<ApiResponse>> HandleAsync(Command command, CancellationToken ct = default)
@@ -55,6 +56,13 @@ public static class UpdateProduct
                 return Result<ApiResponse>.NotFound($"Product with id={command.Id} was not found.");
 
             var request = command.Body;
+            if (request.Photo is { Length: > 0 })
+            {
+                var (isValid, _, error) = ImageStorage.ValidateImage(request.Photo);
+                if (!isValid)
+                    return Result<ApiResponse>.BadRequest(error ?? "Invalid image upload.");
+            }
+
             if (request.CategoryId.HasValue)
             {
                 var categoryExists = await db.Categories.AnyAsync(c => c.Id == request.CategoryId.Value, ct);
@@ -102,25 +110,40 @@ public static class UpdateProduct
             if (request.CouponDiscountPercent.HasValue)
                 product.CouponDiscountPercent = string.IsNullOrEmpty(product.CouponCode) ? 0m : Math.Clamp(request.CouponDiscountPercent.Value, 0m, 90m);
 
+            List<string> oldPhotoPaths = [];
+            string? newlySavedPath = null;
+
             if (request.Photo is { Length: > 0 })
             {
-                foreach (var oldPhoto in product.Photos)
-                    imageStorage.DeleteImage(oldPhoto.ImageName);
+                oldPhotoPaths = product.Photos.Select(p => p.ImageName).ToList();
+                newlySavedPath = await imageStorage.SaveImageAsync(request.Photo, "products", ct);
 
                 db.Photos.RemoveRange(product.Photos);
-
-                var savedPath = await imageStorage.SaveImageAsync(request.Photo, "products", ct);
-                if (!string.IsNullOrEmpty(savedPath))
+                if (!string.IsNullOrEmpty(newlySavedPath))
                 {
                     product.Photos.Add(new Photo
                     {
-                        ImageName = savedPath,
+                        ImageName = newlySavedPath,
                         ProductId = product.Id
                     });
                 }
             }
 
-            await db.SaveChangesAsync(ct);
+            try
+            {
+                await db.SaveChangesAsync(ct);
+            }
+            catch
+            {
+                if (!string.IsNullOrEmpty(newlySavedPath))
+                    await imageStorage.DeleteImageAsync(newlySavedPath, CancellationToken.None);
+                throw;
+            }
+
+            // Delete old files strictly AFTER DB commit succeeds.
+            foreach (var oldPath in oldPhotoPaths)
+                await imageStorage.DeleteImageAsync(oldPath, ct);
+
             await cache.EvictByTagAsync("catalog", ct);
 
             return Result<ApiResponse>.Success(new ApiResponse(200, "Product has been updated."));

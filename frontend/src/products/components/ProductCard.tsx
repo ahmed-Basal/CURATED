@@ -36,6 +36,7 @@ export function ProductCard({ product, isAuthenticated, isFavorited }: ProductCa
         color: product.colors[0] ?? null,
         size: product.sizes[0] ?? null,
         quantity: 1,
+        increment: true,
       }),
     onSuccess: (updated) => {
       queryClient.setQueryData(["basket"], updated);

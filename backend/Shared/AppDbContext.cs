@@ -6,6 +6,7 @@ using api.Comments;
 using api.Favorites;
 using api.Orders;
 using api.Products;
+using api.Shared.Outbox;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
@@ -19,12 +20,14 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Photo> Photos => Set<Photo>();
     public DbSet<Address> Addresses => Set<Address>();
     public DbSet<DeliveryMethod> DeliveryMethods => Set<DeliveryMethod>();
+    public DbSet<ProcessedWebhookEvent> ProcessedWebhookEvents => Set<ProcessedWebhookEvent>();
     public DbSet<Comment> Comments => Set<Comment>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
     public DbSet<Favorite> Favorites => Set<Favorite>();
     public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

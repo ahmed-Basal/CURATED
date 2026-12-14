@@ -66,6 +66,7 @@ function ProductCardComponent({ product, isFavorited }: ProductCardProps) {
         color: product.colors[0] ?? null,
         size: product.sizes[0] ?? null,
         quantity: 1,
+        increment: true,
       }).unwrap();
       void triggerNativeHaptic("medium");
       dispatch(openBagDrawer());

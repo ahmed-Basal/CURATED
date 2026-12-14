@@ -202,9 +202,37 @@ export const curatedApi = createApi({
       }),
     }),
 
-    activateEmail: builder.mutation<ApiMessageResponse, { email: string; code: string }>({
-      query: ({ email, code }) =>
-        `/auth/activate-email?email=${encodeURIComponent(email)}&code=${encodeURIComponent(code)}`,
+    activateEmail: builder.mutation<
+      ApiMessageResponse & {
+        token?: string | null;
+        refreshToken?: string | null;
+        refreshTokenExpiration?: string | null;
+      },
+      { email: string; code: string }
+    >({
+      query: (body) => ({
+        url: "/auth/activate-email",
+        method: "POST",
+        body,
+      }),
+      async onQueryStarted(_, { dispatch, queryFulfilled }) {
+        try {
+          const { data } = await queryFulfilled;
+          if (data.token && data.refreshToken) {
+            dispatch(
+              setCredentials({
+                accessToken: data.token,
+                refreshToken: data.refreshToken,
+                refreshTokenExpiration: data.refreshTokenExpiration,
+              })
+            );
+            await tokenStorage.save(data.token, data.refreshToken);
+            dispatch(curatedApi.util.invalidateTags(["Me", "Basket", "Favorites", "Orders"]));
+          }
+        } catch {
+          // handled by caller
+        }
+      },
     }),
 
     resendVerification: builder.mutation<
@@ -219,7 +247,7 @@ export const curatedApi = createApi({
     }),
 
     forgotPassword: builder.mutation<
-      { message: string; code?: string; emailTrackingId: string },
+      { message: string; emailTrackingId?: string | null },
       { email: string }
     >({
       query: (body) => ({
@@ -477,7 +505,7 @@ export const curatedApi = createApi({
 
     createPaymentIntent: builder.mutation<
       PaymentIntentResponse,
-      { basketId?: string | null; deliveryMethodId?: number | null }
+      { basketId?: string | null; deliveryMethodId?: number | null; couponCode?: string | null }
     >({
       query: (body) => ({
         url: "/checkout/payment-intent",

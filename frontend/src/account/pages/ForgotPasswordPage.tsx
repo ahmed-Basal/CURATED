@@ -15,8 +15,8 @@ export function ForgotPasswordPage() {
 
   const mutation = useMutation({
     mutationFn: () => accountApi.forgotPassword(email.trim()),
-    onSuccess: (res) => {
-      router.push(`/auth/reset-password?email=${encodeURIComponent(email.trim())}&code=${encodeURIComponent(res.code)}`);
+    onSuccess: () => {
+      router.push(`/auth/reset-password?email=${encodeURIComponent(email.trim())}`);
     },
     onError: (err) => {
       setErrorMsg(err instanceof ApiError ? err.message : "Request failed.");

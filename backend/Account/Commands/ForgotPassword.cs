@@ -11,7 +11,8 @@ public static class ForgotPassword
 {
     public sealed record Command(string Email) : ICommand<Response>;
 
-    public sealed record Response(string Message, string Code, string EmailTrackingId);
+    // Never return the reset code in HTTP responses.
+    public sealed record Response(string Message, string? EmailTrackingId = null);
 
     public sealed class Validator : AbstractValidator<Command>
     {
@@ -26,14 +27,16 @@ public static class ForgotPassword
         IBackgroundJobClient jobs,
         EmailEventBroadcaster broadcaster) : ICommandHandler<Command, Response>
     {
+        private const string GenericMessage = "If an account exists for that email, a password reset code has been queued for delivery.";
+
         public async Task<Result<Response>> HandleAsync(Command command, CancellationToken ct = default)
         {
             var user = await userManager.FindByEmailAsync(command.Email.Trim());
             if (user is null)
-                return Result<Response>.BadRequest("User not found.");
+                return Result<Response>.Success(new Response(GenericMessage));
 
             var code = RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
-            user.VerificationCode = code;
+            user.VerificationCode = VerificationCodeHelper.FormatPasswordResetCode(code);
             user.CodeExpiry = DateTime.UtcNow.AddMinutes(10);
 
             await userManager.UpdateAsync(user);
@@ -41,10 +44,7 @@ public static class ForgotPassword
             var html = EmailTemplates.PasswordResetEmail(user.DisplayName, code);
             var trackingId = EmailBackgroundJob.Enqueue(jobs, broadcaster, user.Email!, "Reset Your Password", html);
 
-            return Result<Response>.Success(new Response(
-                "Password reset code queued for delivery.",
-                code,
-                trackingId));
+            return Result<Response>.Success(new Response(GenericMessage, trackingId));
         }
     }
 

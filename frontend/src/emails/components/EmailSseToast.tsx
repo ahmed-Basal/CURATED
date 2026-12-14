@@ -32,7 +32,7 @@ export function EmailSseToast() {
           : "Queued";
 
   return (
-    <div className="fixed bottom-20 right-4 z-50 md:bottom-6 md:right-6">
+    <div className="fixed top-20 right-4 z-50 md:top-20 md:right-6">
       <div className="flex items-center gap-3 rounded-full bg-[#1A1C1E] px-4 py-2.5 text-xs font-medium text-white shadow-2xl">
         <span className={`h-2 w-2 shrink-0 rounded-full ${dotColor}`} />
         <span className="max-w-[260px] truncate">

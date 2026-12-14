@@ -37,10 +37,15 @@ public static class AddComment
 
             if (command.ParentCommentId.HasValue)
             {
-                var parentExists = await db.Comments.AnyAsync(
-                    c => c.Id == command.ParentCommentId.Value && c.ProductId == command.ProductId, ct);
-                if (!parentExists)
+                var parent = await db.Comments
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(c => c.Id == command.ParentCommentId.Value && c.ProductId == command.ProductId, ct);
+
+                if (parent is null)
                     return Result<Response>.BadRequest("Parent comment not found for this product.");
+
+                if (parent.ParentCommentId.HasValue)
+                    return Result<Response>.BadRequest("Replies cannot be nested more than one level deep.");
             }
 
             var comment = new Comment

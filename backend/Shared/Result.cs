@@ -7,6 +7,7 @@ public enum ResultErrorType
     Unauthorized = 401,
     Forbidden = 403,
     NotFound = 404,
+    Conflict = 409,
     ServerError = 500
 }
 
@@ -28,8 +29,9 @@ public sealed class Result<T>
     public static Result<T> Success(T value) => new(true, value, null, ResultErrorType.None);
     public static Result<T> BadRequest(string message) => new(false, default, message, ResultErrorType.BadRequest);
     public static Result<T> NotFound(string message) => new(false, default, message, ResultErrorType.NotFound);
+    public static Result<T> Conflict(string message) => new(false, default, message, ResultErrorType.Conflict);
     public static Result<T> Unauthorized(string message = "Unauthorized.") => new(false, default, message, ResultErrorType.Unauthorized);
-    public static Result<T> Forbidden() => new(false, default, "Forbidden.", ResultErrorType.Forbidden);
+    public static Result<T> Forbidden(string message = "Forbidden.") => new(false, default, message, ResultErrorType.Forbidden);
     public static Result<T> ServerError(string message) => new(false, default, message, ResultErrorType.ServerError);
 }
 
@@ -58,9 +60,10 @@ public static class ResultExtensions
     private static IResult ToErrorResult(ResultErrorType errorType, string? message) => errorType switch
     {
         ResultErrorType.BadRequest => Results.BadRequest(new ApiResponse(400, message ?? "Bad Request.")),
-        ResultErrorType.Unauthorized => Results.Unauthorized(),
-        ResultErrorType.Forbidden => Results.Forbid(),
+        ResultErrorType.Unauthorized => Results.Json(new ApiResponse(401, message ?? "Unauthorized."), statusCode: StatusCodes.Status401Unauthorized),
+        ResultErrorType.Forbidden => Results.Json(new ApiResponse(403, message ?? "Forbidden."), statusCode: StatusCodes.Status403Forbidden),
         ResultErrorType.NotFound => Results.NotFound(new ApiResponse(404, message ?? "Not Found.")),
+        ResultErrorType.Conflict => Results.Conflict(new ApiResponse(409, message ?? "Conflict.")),
         ResultErrorType.ServerError => Results.Problem(message, statusCode: StatusCodes.Status500InternalServerError),
         _ => Results.BadRequest(new ApiResponse(400, message ?? "Request failed."))
     };

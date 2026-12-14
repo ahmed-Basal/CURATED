@@ -44,7 +44,7 @@ public static class CreateProduct
         }
     }
 
-    public sealed class Handler(AppDbContext db, ImageStorage imageStorage, IOutputCacheStore cache)
+    public sealed class Handler(AppDbContext db, IImageStorage imageStorage, IOutputCacheStore cache)
         : ICommandHandler<Command, Response>
     {
         public async Task<Result<Response>> HandleAsync(Command command, CancellationToken ct = default)
@@ -52,6 +52,16 @@ public static class CreateProduct
             var categoryExists = await db.Categories.AnyAsync(c => c.Id == command.CategoryId, ct);
             if (!categoryExists)
                 return Result<Response>.BadRequest("Category not found.");
+
+            if (command.Photos is { Count: > 0 })
+            {
+                foreach (var file in command.Photos)
+                {
+                    var (isValid, _, error) = ImageStorage.ValidateImage(file);
+                    if (!isValid)
+                        return Result<Response>.BadRequest(error ?? "Invalid image upload.");
+                }
+            }
 
             var product = new Product
             {
@@ -69,14 +79,25 @@ public static class CreateProduct
                 CategoryId = command.CategoryId
             };
 
+            List<string> savedPaths = [];
             if (command.Photos is { Count: > 0 })
             {
-                var savedPaths = await imageStorage.SaveImagesAsync(command.Photos, "products", ct);
+                savedPaths = await imageStorage.SaveImagesAsync(command.Photos, "products", ct);
                 product.Photos = savedPaths.Select(path => new Photo { ImageName = path }).ToList();
             }
 
             db.Products.Add(product);
-            await db.SaveChangesAsync(ct);
+            try
+            {
+                await db.SaveChangesAsync(ct);
+            }
+            catch
+            {
+                foreach (var path in savedPaths)
+                    await imageStorage.DeleteImageAsync(path, CancellationToken.None);
+                throw;
+            }
+
             await cache.EvictByTagAsync("catalog", ct);
 
             return Result<Response>.Success(new Response(product.Id, product.Name));

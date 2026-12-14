@@ -22,24 +22,59 @@ public sealed class BasketItem
     public int Quantity { get; set; }
 }
 
-public static class BasketRedisStore
+public interface IBasketStore
+{
+    Task<CustomerBasket?> GetAsync(string basketId, CancellationToken ct = default);
+    Task<bool> SaveAsync(CustomerBasket basket, CancellationToken ct = default);
+    Task<bool> DeleteAsync(string basketId, CancellationToken ct = default);
+}
+
+public sealed class RedisBasketStore(IConnectionMultiplexer redis) : IBasketStore
 {
     private static readonly TimeSpan BasketTtl = TimeSpan.FromDays(3);
+    private const string KeyPrefix = "basket:";
 
-    public static async Task<CustomerBasket?> GetAsync(IConnectionMultiplexer redis, string basketId)
+    private static string BuildKey(string basketId) =>
+        basketId.StartsWith(KeyPrefix, StringComparison.Ordinal) ? basketId : $"{KeyPrefix}{basketId}";
+
+    public async Task<CustomerBasket?> GetAsync(string basketId, CancellationToken ct = default)
     {
-        var value = await redis.GetDatabase().StringGetAsync(basketId);
+        var db = redis.GetDatabase();
+        var value = await db.StringGetAsync(BuildKey(basketId));
+        if (!value.HasValue)
+        {
+            // Legacy fallback for unprefixed basket keys stored prior to key namespacing.
+            value = await db.StringGetAsync(basketId);
+        }
+
         return value.HasValue
             ? JsonSerializer.Deserialize<CustomerBasket>(value.ToString())
             : null;
     }
 
-    public static async Task<bool> SaveAsync(IConnectionMultiplexer redis, CustomerBasket basket)
+    public async Task<bool> SaveAsync(CustomerBasket basket, CancellationToken ct = default)
     {
         var json = JsonSerializer.Serialize(basket);
-        return await redis.GetDatabase().StringSetAsync(basket.Id, json, BasketTtl);
+        return await redis.GetDatabase().StringSetAsync(BuildKey(basket.Id), json, BasketTtl);
     }
 
+    public async Task<bool> DeleteAsync(string basketId, CancellationToken ct = default)
+    {
+        var db = redis.GetDatabase();
+        var deletedPrefixed = await db.KeyDeleteAsync(BuildKey(basketId));
+        var deletedLegacy = await db.KeyDeleteAsync(basketId);
+        return deletedPrefixed || deletedLegacy;
+    }
+}
+
+public static class BasketRedisStore
+{
+    public static Task<CustomerBasket?> GetAsync(IConnectionMultiplexer redis, string basketId) =>
+        new RedisBasketStore(redis).GetAsync(basketId);
+
+    public static Task<bool> SaveAsync(IConnectionMultiplexer redis, CustomerBasket basket) =>
+        new RedisBasketStore(redis).SaveAsync(basket);
+
     public static Task<bool> DeleteAsync(IConnectionMultiplexer redis, string basketId) =>
-        redis.GetDatabase().KeyDeleteAsync(basketId);
+        new RedisBasketStore(redis).DeleteAsync(basketId);
 }

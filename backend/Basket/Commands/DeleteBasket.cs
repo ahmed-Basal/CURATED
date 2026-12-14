@@ -1,6 +1,5 @@
 using System.Security.Claims;
 using api.Shared;
-using StackExchange.Redis;
 
 namespace api.Basket.Commands;
 
@@ -8,11 +7,11 @@ public static class DeleteBasket
 {
     public sealed record Command(string UserId) : ICommand<bool>;
 
-    public sealed class Handler(IConnectionMultiplexer redis) : ICommandHandler<Command, bool>
+    public sealed class Handler(IBasketStore basketStore) : ICommandHandler<Command, bool>
     {
         public async Task<Result<bool>> HandleAsync(Command command, CancellationToken ct = default)
         {
-            var deleted = await BasketRedisStore.DeleteAsync(redis, command.UserId);
+            var deleted = await basketStore.DeleteAsync(command.UserId, ct);
             return deleted
                 ? Result<bool>.Success(true)
                 : Result<bool>.NotFound("Basket not found.");

@@ -47,6 +47,7 @@ public static class SendEmail
                 return result.ToAcceptedResult();
             })
             .WithTags("Emails")
+            .RequireAuthorization("AdminOnly")
             .WithValidation<Command>()
             .Produces<Response>(StatusCodes.Status202Accepted)
             .ProducesValidationProblem();

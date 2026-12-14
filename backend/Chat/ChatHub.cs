@@ -87,8 +87,8 @@ public sealed class ChatHub(AppDbContext db) : Hub
             message.SentAt,
             message.IsRead);
 
-        await Clients.Group($"chat:{conversationUserId}").SendAsync("ReceiveMessage", dto);
-        await Clients.Group("chat:admins").SendAsync("ReceiveMessage", dto);
+        // Single multi-group broadcast avoids duplicate delivery when an admin belongs to both groups.
+        await Clients.Groups([$"chat:{conversationUserId}", "chat:admins"]).SendAsync("ReceiveMessage", dto);
     }
 
     public async Task MarkAsRead(string conversationUserId)
@@ -100,16 +100,18 @@ public sealed class ChatHub(AppDbContext db) : Hub
         var isAdmin = Context.User?.IsInRole(Roles.Admin) == true;
         var targetId = isAdmin ? conversationUserId.Trim() : userId;
 
-        var unread = await db.ChatMessages
+        var updatedCount = await db.ChatMessages
             .Where(m => m.ConversationUserId == targetId && !m.IsRead && m.SenderId != userId)
-            .ToListAsync();
+            .ExecuteUpdateAsync(s => s.SetProperty(m => m.IsRead, true));
 
-        if (unread.Count == 0)
+        if (updatedCount == 0)
             return;
 
-        foreach (var msg in unread)
-            msg.IsRead = true;
-
-        await db.SaveChangesAsync();
+        await Clients.Groups([$"chat:{targetId}", "chat:admins"]).SendAsync("MessagesRead", new
+        {
+            conversationUserId = targetId,
+            readByUserId = userId,
+            readByRole = isAdmin ? Roles.Admin : Roles.Customer
+        });
     }
 }

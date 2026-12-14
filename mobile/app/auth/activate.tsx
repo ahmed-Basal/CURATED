@@ -40,9 +40,14 @@ export default function ActivateEmailScreen() {
       return;
     }
     try {
-      await activateEmail({ email: email.trim(), code: code.trim() }).unwrap();
-      dispatch(showToast({ message: "Email confirmed! You can now sign in.", tone: "success" }));
-      router.replace("/auth/login");
+      const res = await activateEmail({ email: email.trim(), code: code.trim() }).unwrap();
+      if (res.token) {
+        dispatch(showToast({ message: "Email confirmed! Welcome to CURATED.", tone: "success" }));
+        router.replace("/");
+      } else {
+        dispatch(showToast({ message: "Email confirmed! You can now sign in.", tone: "success" }));
+        router.replace("/auth/login");
+      }
     } catch (err) {
       setErrorMsg(extractApiErrorMessage(err, "Invalid or expired code."));
     }

@@ -50,7 +50,7 @@ public static class Register
                 UserName = userName,
                 EmailConfirmed = false,
                 IsFirstLogin = true,
-                VerificationCode = code,
+                VerificationCode = VerificationCodeHelper.FormatEmailCode(code),
                 CodeExpiry = DateTime.UtcNow.AddMinutes(20)
             };
 

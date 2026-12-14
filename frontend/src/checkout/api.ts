@@ -5,10 +5,14 @@ export interface PaymentIntentResponse {
   paymentIntentId: string;
   clientSecret: string;
   amountInCents: number;
+  discountTotal?: number;
 }
 
 export const checkoutApi = {
-  createPaymentIntent: (payload: { basketId?: string | null; deliveryMethodId?: number | null }) =>
+  createPaymentIntent: (payload: {
+    deliveryMethodId?: number | null;
+    couponCode?: string | null;
+  }) =>
     apiFetch<PaymentIntentResponse>("/api/v1/checkout/payment-intent", {
       method: "POST",
       body: JSON.stringify(payload),

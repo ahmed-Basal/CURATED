@@ -18,18 +18,17 @@ public static class ResetPassword
         }
     }
 
-    public sealed class Handler(UserManager<AppUser> userManager) : ICommandHandler<Command, ApiResponse>
+    public sealed class Handler(
+        UserManager<AppUser> userManager,
+        AppDbContext db) : ICommandHandler<Command, ApiResponse>
     {
         public async Task<Result<ApiResponse>> HandleAsync(Command command, CancellationToken ct = default)
         {
             var user = await userManager.FindByEmailAsync(command.Email.Trim());
-            if (user is null)
-                return Result<ApiResponse>.BadRequest("User not found.");
-
-            if (string.IsNullOrEmpty(user.VerificationCode) ||
-                user.VerificationCode != command.Code ||
+            if (user is null ||
                 user.CodeExpiry is null ||
-                user.CodeExpiry < DateTime.UtcNow)
+                user.CodeExpiry < DateTime.UtcNow ||
+                !VerificationCodeHelper.VerifyPasswordResetCode(user.VerificationCode, command.Code))
             {
                 return Result<ApiResponse>.BadRequest("Invalid or expired code.");
             }
@@ -45,6 +44,8 @@ public static class ResetPassword
             user.VerificationCode = null;
             user.CodeExpiry = null;
             await userManager.UpdateAsync(user);
+
+            await AuthTokenRevocation.RevokeAllActiveAsync(db, user.Id, ct);
 
             return Result<ApiResponse>.Success(new ApiResponse(200, "Password reset successfully."));
         }

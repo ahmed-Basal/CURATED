@@ -73,4 +73,8 @@ export const selectBasketDiscount = createSelector(
   }
 );
 
+export function computeNextBagQuantity(currentQuantity: number, delta: number): number {
+  return Math.max(0, Math.trunc(currentQuantity) + Math.trunc(delta));
+}
+
 export default basketSlice.reducer;

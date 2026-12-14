@@ -46,6 +46,10 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.Property(x => x.CouponDiscountPercent).HasPrecision(5, 2);
         builder.Property(x => x.Version).IsRowVersion();
 
+        builder.HasIndex(x => new { x.CategoryId, x.NewPrice });
+        builder.HasIndex(x => x.Brand);
+        builder.HasIndex(x => x.StockQuantity);
+
         builder.HasOne(x => x.Category)
             .WithMany(c => c.Products)
             .HasForeignKey(x => x.CategoryId)

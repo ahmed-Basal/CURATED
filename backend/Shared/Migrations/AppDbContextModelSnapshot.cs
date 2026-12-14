@@ -301,14 +301,17 @@ namespace api.Shared.Migrations
                     b.Property<DateTime?>("RevokedOn")
                         .HasColumnType("datetime2");
 
-                    b.Property<string>("Token")
+                    b.Property<string>("TokenHash")
                         .IsRequired()
-                        .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)");
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("AppUserId");
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("AppUserId", "RevokedOn", "ExpiresOn");
 
                     b.ToTable("RefreshTokens");
                 });
@@ -384,6 +387,9 @@ namespace api.Shared.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ConversationUserId", "IsRead")
+                        .HasFilter("[IsRead] = 0");
+
                     b.HasIndex("ConversationUserId", "SentAt");
 
                     b.ToTable("ChatMessages");
@@ -434,6 +440,31 @@ namespace api.Shared.Migrations
                             Name = "Express",
                             Price = 121m
                         });
+                });
+
+            modelBuilder.Entity("api.Checkout.ProcessedWebhookEvent", b =>
+                {
+                    b.Property<string>("EventId")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<string>("EventType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("PaymentIntentId")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<DateTime>("ProcessedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("EventId");
+
+                    b.HasIndex("ProcessedAtUtc");
+
+                    b.ToTable("ProcessedWebhookEvents");
                 });
 
             modelBuilder.Entity("api.Comments.Comment", b =>
@@ -520,7 +551,8 @@ namespace api.Shared.Migrations
                         .HasColumnType("datetime2");
 
                     b.Property<string>("PaymentIntentId")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
 
                     b.Property<decimal>("ShippingPrice")
                         .HasPrecision(18, 2)
@@ -537,11 +569,22 @@ namespace api.Shared.Migrations
 
                     b.Property<string>("UserId")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
 
                     b.HasKey("Id");
 
                     b.HasIndex("DeliveryMethodId");
+
+                    b.HasIndex("PaymentIntentId")
+                        .IsUnique()
+                        .HasFilter("[PaymentIntentId] IS NOT NULL");
+
+                    b.HasIndex("Status", "OrderDate")
+                        .HasFilter("[Status] = 'Pending'");
+
+                    b.HasIndex("UserId", "OrderDate")
+                        .IsDescending(false, true);
 
                     b.ToTable("Orders");
                 });
@@ -684,7 +727,11 @@ namespace api.Shared.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("CategoryId");
+                    b.HasIndex("Brand");
+
+                    b.HasIndex("StockQuantity");
+
+                    b.HasIndex("CategoryId", "NewPrice");
 
                     b.ToTable("Products");
 
@@ -704,6 +751,55 @@ namespace api.Shared.Migrations
                             Sizes = "[\"S\",\"M\",\"L\",\"XL\"]",
                             StockQuantity = 25
                         });
+                });
+
+            modelBuilder.Entity("api.Shared.Outbox.OutboxMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("int");
+
+                    b.Property<string>("CorrelationId")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<DateTime?>("DeadLetteredAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime?>("NextRetryAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("OccurredAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("PayloadJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("ProcessedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeadLetteredAtUtc")
+                        .HasFilter("[DeadLetteredAtUtc] IS NOT NULL");
+
+                    b.HasIndex("NextRetryAtUtc", "OccurredAtUtc")
+                        .HasFilter("[ProcessedAtUtc] IS NULL AND [DeadLetteredAtUtc] IS NULL");
+
+                    b.ToTable("OutboxMessages");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>

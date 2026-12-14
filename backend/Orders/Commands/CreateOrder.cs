@@ -1,11 +1,12 @@
+using System.Diagnostics;
 using System.Security.Claims;
+using System.Text.Json;
 using api.Basket;
-using api.Emails;
 using api.Shared;
+using api.Shared.Outbox;
 using FluentValidation;
-using Hangfire;
+using Microsoft.AspNetCore.OutputCaching;
 using Microsoft.EntityFrameworkCore;
-using StackExchange.Redis;
 
 namespace api.Orders.Commands;
 
@@ -19,6 +20,7 @@ public static class CreateOrder
         string State,
         string ZipCode);
 
+    // BasketId kept optional for backward payload compatibility but ALWAYS ignored (zero IDOR).
     public sealed record Request(
         string? BasketId,
         int DeliveryMethodId,
@@ -28,7 +30,6 @@ public static class CreateOrder
     public sealed record Command(
         string UserId,
         string BuyerEmail,
-        string? BasketId,
         int DeliveryMethodId,
         AddressRequest ShippingAddress,
         string? CouponCode = null) : ICommand<Response>;
@@ -59,15 +60,15 @@ public static class CreateOrder
     }
 
     public sealed class Handler(
-        IConnectionMultiplexer redis,
+        IBasketStore basketStore,
         AppDbContext db,
-        IBackgroundJobClient jobs,
-        EmailEventBroadcaster broadcaster) : ICommandHandler<Command, Response>
+        OutboxSignal outboxSignal,
+        IOutputCacheStore cache) : ICommandHandler<Command, Response>
     {
         public async Task<Result<Response>> HandleAsync(Command command, CancellationToken ct = default)
         {
-            var basketId = string.IsNullOrWhiteSpace(command.BasketId) ? command.UserId : command.BasketId;
-            var basket = await BasketRedisStore.GetAsync(redis, basketId);
+            // Strictly scope basket lookup to the authenticated user (eliminates BasketId IDOR).
+            var basket = await basketStore.GetAsync(command.UserId, ct);
             if (basket is null || basket.Items.Count == 0)
                 return Result<Response>.BadRequest("Basket is empty or not found.");
 
@@ -85,11 +86,6 @@ public static class CreateOrder
                 .Where(p => productIds.Contains(p.Id))
                 .ToDictionaryAsync(p => p.Id, ct);
 
-            var normalizedCoupon = string.IsNullOrWhiteSpace(command.CouponCode)
-                ? null
-                : command.CouponCode.Trim().ToUpperInvariant();
-
-            decimal discountTotal = 0m;
             var orderItems = new List<OrderItem>();
             foreach (var item in basket.Items)
             {
@@ -100,14 +96,6 @@ public static class CreateOrder
                     return Result<Response>.BadRequest($"Insufficient stock for '{product.Name}'. Available: {product.StockQuantity}.");
 
                 product.StockQuantity -= item.Quantity;
-
-                if (normalizedCoupon is not null &&
-                    !string.IsNullOrWhiteSpace(product.CouponCode) &&
-                    string.Equals(product.CouponCode, normalizedCoupon, StringComparison.OrdinalIgnoreCase) &&
-                    product.CouponDiscountPercent > 0)
-                {
-                    discountTotal += Math.Round(product.NewPrice * item.Quantity * (product.CouponDiscountPercent / 100m), 2);
-                }
 
                 orderItems.Add(new OrderItem
                 {
@@ -121,8 +109,11 @@ public static class CreateOrder
                 });
             }
 
-            var rawSubtotal = orderItems.Sum(i => i.Price * i.Quantity);
-            var finalSubtotal = Math.Max(0m, rawSubtotal - discountTotal);
+            var pricing = OrderPricingCalculator.Calculate(
+                basket.Items,
+                productsById,
+                deliveryMethod.Price,
+                command.CouponCode);
 
             var order = new Order
             {
@@ -130,8 +121,8 @@ public static class CreateOrder
                 BuyerEmail = command.BuyerEmail,
                 OrderDate = DateTime.UtcNow,
                 DeliveryMethodId = deliveryMethod.Id,
-                ShippingPrice = deliveryMethod.Price,
-                Subtotal = finalSubtotal,
+                ShippingPrice = pricing.ShippingPrice,
+                Subtotal = pricing.FinalSubtotal,
                 PaymentIntentId = basket.PaymentIntentId,
                 Status = OrderStatus.Pending,
                 ShippingAddress = new ShippingAddress
@@ -146,25 +137,57 @@ public static class CreateOrder
                 Items = orderItems
             };
 
-            db.Orders.Add(order);
+            var trackingId = Guid.NewGuid().ToString("N");
+            var strategy = db.Database.CreateExecutionStrategy();
 
             try
             {
-                await db.SaveChangesAsync(ct);
+                await strategy.ExecuteAsync(async () =>
+                {
+                    await using var tx = await db.Database.BeginTransactionAsync(ct);
+
+                    db.Orders.Add(order);
+                    await db.SaveChangesAsync(ct);
+
+                    db.OutboxMessages.Add(new OutboxMessage
+                    {
+                        Type = OutboxEventTypes.OrderCreated,
+                        CorrelationId = Activity.Current?.TraceId.ToString(),
+                        PayloadJson = JsonSerializer.Serialize(new OrderCreatedOutboxPayload(
+                            order.Id,
+                            command.UserId,
+                            command.BuyerEmail,
+                            order.Total,
+                            trackingId))
+                    });
+                    await db.SaveChangesAsync(ct);
+
+                    await tx.CommitAsync(ct);
+                });
             }
             catch (DbUpdateConcurrencyException)
             {
-                return Result<Response>.BadRequest("Stock changed while placing your order. Please try again.");
+                CuratedDiagnostics.OrderConcurrencyConflicts.Add(1);
+                return Result<Response>.Conflict("Stock changed while placing your order. Please try again.");
+            }
+            catch (DbUpdateException ex) when (IsUniquePaymentIntentViolation(ex))
+            {
+                return Result<Response>.Conflict("An order for this payment intent already exists.");
             }
 
-            await BasketRedisStore.DeleteAsync(redis, basketId);
+            outboxSignal.Notify();
 
-            var trackingId = EmailBackgroundJob.Enqueue(
-                jobs,
-                broadcaster,
-                command.BuyerEmail,
-                $"Order #{order.Id} Confirmed",
-                EmailTemplates.OrderConfirmationEmail(order.Id, order.Total));
+            CuratedDiagnostics.OrdersCreated.Add(1);
+            await cache.EvictByTagAsync("catalog", ct);
+
+            try
+            {
+                await basketStore.DeleteAsync(command.UserId, ct);
+            }
+            catch
+            {
+                // OutboxDispatcher guarantees idempotent Redis basket deletion if this immediate delete fails.
+            }
 
             return Result<Response>.Success(new Response(
                 order.Id,
@@ -175,6 +198,14 @@ public static class CreateOrder
                 order.Total,
                 order.OrderDate,
                 trackingId));
+        }
+
+        private static bool IsUniquePaymentIntentViolation(DbUpdateException ex)
+        {
+            var message = ex.InnerException?.Message ?? ex.Message;
+            return message.Contains("PaymentIntentId", StringComparison.OrdinalIgnoreCase)
+                || message.Contains("2601", StringComparison.Ordinal)
+                || message.Contains("2627", StringComparison.Ordinal);
         }
     }
 
@@ -194,13 +225,14 @@ public static class CreateOrder
                     return Results.Unauthorized();
 
                 var result = await handler.HandleAsync(
-                    new Command(userId, buyerEmail, request.BasketId, request.DeliveryMethodId, request.ShippingAddress, request.CouponCode), ct);
+                    new Command(userId, buyerEmail, request.DeliveryMethodId, request.ShippingAddress, request.CouponCode), ct);
 
                 return result.ToCreatedResult(r => $"/api/v1/orders/{r.Id}");
             })
             .WithTags("Orders")
             .RequireAuthorization()
             .WithValidation<Request>()
+            .WithIdempotency()
             .Produces<Response>(StatusCodes.Status201Created)
             .ProducesValidationProblem();
         }

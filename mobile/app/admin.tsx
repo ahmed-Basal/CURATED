@@ -45,7 +45,11 @@ import {
   useUpdateUserRoleMutation,
 } from "@/store/api/curatedApi";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { selectIsAdmin, selectIsAuthenticated } from "@/store/slices/authSlice";
+import {
+  selectCurrentUser,
+  selectIsAdmin,
+  selectIsAuthenticated,
+} from "@/store/slices/authSlice";
 import { pushEmailEvent, selectEmailEvents, showToast } from "@/store/slices/uiSlice";
 import {
   COLOR_PALETTE_PRESETS,
@@ -70,6 +74,7 @@ export default function AdminDashboardScreen() {
   const dispatch = useAppDispatch();
   const isAuthenticated = useAppSelector(selectIsAuthenticated);
   const isAdmin = useAppSelector(selectIsAdmin);
+  const currentUser = useAppSelector(selectCurrentUser);
   const emailEvents = useAppSelector(selectEmailEvents);
 
   const [tab, setTab] = useState<AdminTab>("products");
@@ -717,20 +722,28 @@ export default function AdminDashboardScreen() {
             ) : (
               adminUsers.map((u) => {
                 const userIsAdmin = u.roles.some((r) => r.toLowerCase() === "admin");
+                const isSelf = currentUser?.id === u.id;
                 return (
                   <View key={u.id} style={styles.listItem}>
                     <View style={{ flex: 1 }}>
-                      <Text style={styles.itemTitle}>{u.displayName}</Text>
+                      <Text style={styles.itemTitle}>
+                        {u.displayName}
+                        {isSelf ? " (You)" : ""}
+                      </Text>
                       <Text style={styles.itemSub}>{u.email}</Text>
                       <Text style={styles.itemSub}>
                         Orders: {u.ordersCount} · Wishlist: {u.favoritesCount}
                       </Text>
                     </View>
                     <Pressable
-                      onPress={() => void handleToggleRole(u.id, u.roles)}
+                      disabled={isSelf}
+                      onPress={() => {
+                        if (!isSelf) void handleToggleRole(u.id, u.roles);
+                      }}
                       style={[
                         styles.roleToggle,
                         userIsAdmin && styles.roleToggleAdmin,
+                        isSelf && { opacity: 0.45 },
                       ]}
                     >
                       <Text

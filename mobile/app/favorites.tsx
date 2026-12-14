@@ -43,7 +43,7 @@ export default function FavoritesScreen() {
 
   const handleAdd = async (productId: number) => {
     try {
-      await upsertBasket({ productId, quantity: 1 }).unwrap();
+      await upsertBasket({ productId, quantity: 1, increment: true }).unwrap();
       dispatch(openBagDrawer());
     } catch (err) {
       dispatch(

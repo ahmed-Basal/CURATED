@@ -1,6 +1,5 @@
 using System.Security.Claims;
 using api.Shared;
-using StackExchange.Redis;
 
 namespace api.Basket.Queries;
 
@@ -23,11 +22,11 @@ public static class GetBasket
         string? ClientSecret,
         IReadOnlyList<ItemResponse> Items);
 
-    public sealed class Handler(IConnectionMultiplexer redis) : IQueryHandler<Query, Response>
+    public sealed class Handler(IBasketStore basketStore) : IQueryHandler<Query, Response>
     {
         public async Task<Result<Response>> HandleAsync(Query query, CancellationToken ct = default)
         {
-            var basket = await BasketRedisStore.GetAsync(redis, query.UserId)
+            var basket = await basketStore.GetAsync(query.UserId, ct)
                          ?? new CustomerBasket { Id = query.UserId };
 
             return Result<Response>.Success(new Response(

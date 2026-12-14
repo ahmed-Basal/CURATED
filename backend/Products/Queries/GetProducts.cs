@@ -44,7 +44,10 @@ public static class GetProducts
                 query = query.Where(p => p.CategoryId == request.CategoryId.Value);
 
             if (!string.IsNullOrWhiteSpace(request.Brand))
-                query = query.Where(p => EF.Functions.Like(p.Brand, $"%{request.Brand.Trim()}%"));
+            {
+                var brandPattern = $"%{EscapeLikePattern(request.Brand.Trim())}%";
+                query = query.Where(p => EF.Functions.Like(p.Brand, brandPattern, "\\"));
+            }
 
             if (request.InStockOnly == true)
                 query = query.Where(p => p.StockQuantity > 0);
@@ -54,11 +57,11 @@ public static class GetProducts
                 var words = request.Search.Split(' ', StringSplitOptions.RemoveEmptyEntries);
                 foreach (var word in words)
                 {
-                    var pattern = $"%{word}%";
+                    var pattern = $"%{EscapeLikePattern(word)}%";
                     query = query.Where(p =>
-                        EF.Functions.Like(p.Name, pattern) ||
-                        EF.Functions.Like(p.Description, pattern) ||
-                        EF.Functions.Like(p.Brand, pattern));
+                        EF.Functions.Like(p.Name, pattern, "\\") ||
+                        EF.Functions.Like(p.Description, pattern, "\\") ||
+                        EF.Functions.Like(p.Brand, pattern, "\\"));
                 }
             }
 
@@ -95,6 +98,13 @@ public static class GetProducts
             return Result<PagedResponse<ProductItem>>.Success(
                 new PagedResponse<ProductItem>(pageNumber, pageSize, totalCount, items));
         }
+
+        public static string EscapeLikePattern(string input) =>
+            input
+                .Replace("\\", "\\\\")
+                .Replace("%", "\\%")
+                .Replace("_", "\\_")
+                .Replace("[", "\\[");
     }
 
     public sealed class Endpoint : IEndpoint

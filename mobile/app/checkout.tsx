@@ -152,8 +152,8 @@ export default function CheckoutScreen() {
       // Optional Stripe PaymentIntent preparation when Stripe is configured on the server
       try {
         await createPaymentIntent({
-          basketId: basketState.basketId,
           deliveryMethodId: selectedDeliveryId,
+          couponCode: appliedCoupon?.valid ? appliedCoupon.code : null,
         }).unwrap();
       } catch {
         // Proceed gracefully when Stripe keys are not enabled in demo mode

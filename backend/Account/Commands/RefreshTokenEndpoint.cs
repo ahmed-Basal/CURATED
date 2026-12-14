@@ -26,35 +26,43 @@ public static class RefreshTokenEndpoint
             if (string.IsNullOrWhiteSpace(command.Token))
                 return Result<Response>.BadRequest("Refresh token is required.");
 
+            var tokenHash = TokenHasher.ComputeSha256Hex(command.Token);
             var existingToken = await db.RefreshTokens
                 .Include(r => r.AppUser)
-                .SingleOrDefaultAsync(r => r.Token == command.Token, ct);
+                .SingleOrDefaultAsync(r => r.TokenHash == tokenHash, ct);
 
             if (existingToken is null)
-                return Result<Response>.BadRequest("Invalid refresh token.");
+                return Result<Response>.Unauthorized("Invalid refresh token.");
 
-            if (!existingToken.IsActive)
-                return Result<Response>.BadRequest("Refresh token is inactive or expired.");
+            // Refresh-token reuse detection: replay of an already-revoked token revokes all active sessions for that user.
+            if (existingToken.RevokedOn is not null)
+            {
+                await AuthTokenRevocation.RevokeAllActiveAsync(db, existingToken.AppUserId, ct);
+                return Result<Response>.Unauthorized("Refresh token reuse detected. All sessions have been revoked.");
+            }
+
+            if (existingToken.IsExpired)
+                return Result<Response>.Unauthorized("Refresh token has expired.");
 
             var user = existingToken.AppUser ?? await userManager.FindByIdAsync(existingToken.AppUserId);
             if (user is null)
-                return Result<Response>.BadRequest("User not found.");
+                return Result<Response>.Unauthorized("User not found.");
 
             existingToken.RevokedOn = DateTime.UtcNow;
 
             var roles = await userManager.GetRolesAsync(user);
             var newAccessToken = tokenGenerator.CreateAccessToken(user, roles);
-            var newRefreshToken = tokenGenerator.CreateRefreshToken(user.Id);
+            var (newRefreshTokenEntity, rawRefreshToken) = tokenGenerator.CreateRefreshToken(user.Id);
 
-            db.RefreshTokens.Add(newRefreshToken);
+            db.RefreshTokens.Add(newRefreshTokenEntity);
             await db.SaveChangesAsync(ct);
 
             return Result<Response>.Success(new Response(
                 true,
                 "Token refreshed successfully.",
                 newAccessToken,
-                newRefreshToken.Token,
-                newRefreshToken.ExpiresOn));
+                rawRefreshToken,
+                newRefreshTokenEntity.ExpiresOn));
         }
     }
 
@@ -79,12 +87,18 @@ public static class RefreshTokenEndpoint
                         result.Value.RefreshToken,
                         result.Value.RefreshTokenExpiration);
                 }
+                else if (result.ErrorType == ResultErrorType.Unauthorized)
+                {
+                    AuthCookieHelper.ClearAuthCookies(httpContext);
+                }
 
                 return result.ToHttpResult();
             })
             .WithTags("Account")
+            .RequireRateLimiting("auth")
             .Produces<Response>()
-            .Produces<ApiResponse>(StatusCodes.Status400BadRequest);
+            .Produces<ApiResponse>(StatusCodes.Status400BadRequest)
+            .Produces<ApiResponse>(StatusCodes.Status401Unauthorized);
         }
     }
 }

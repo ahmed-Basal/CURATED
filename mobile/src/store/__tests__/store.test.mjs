@@ -12,6 +12,7 @@ import authReducer, {
   setUser,
 } from "../slices/authSlice.ts";
 import basketReducer, {
+  computeNextBagQuantity,
   selectBasketDiscount,
   selectBasketItemCount,
   selectBasketSubtotal,
@@ -265,5 +266,15 @@ describe("CURATED Mobile Redux Store", () => {
       })
     );
     assert.equal(selectIsHydratingSession(store.getState()), false);
+  });
+
+  it("computes absolute next bag quantities from +/- deltas without deleting on decrement or resetting on increment", () => {
+    // Regression test for P0 BagDrawerModal bug (previously sent raw -1/+1 delta directly)
+    assert.equal(computeNextBagQuantity(3, -1), 2);
+    assert.equal(computeNextBagQuantity(2, -1), 1);
+    assert.equal(computeNextBagQuantity(1, -1), 0);
+    assert.equal(computeNextBagQuantity(0, -1), 0);
+    assert.equal(computeNextBagQuantity(1, 1), 2);
+    assert.equal(computeNextBagQuantity(4, 1), 5);
   });
 });
