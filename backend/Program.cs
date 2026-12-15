@@ -12,17 +12,17 @@ using api.Shared.Outbox;
 using FluentValidation;
 using Hangfire;
 using Hangfire.Dashboard;
-using Hangfire.SqlServer;
+using Hangfire.PostgreSql;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
+using Npgsql;
 using StackExchange.Redis;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -54,17 +54,18 @@ builder.Services.AddSwaggerGen(options =>
     });
 });
 
-var sqlConnection = builder.Configuration.GetConnectionString("DefaultConnection")
+var rawConnection = builder.Configuration.GetConnectionString("DefaultConnection")
                     ?? (isTesting
-                        ? "Server=(localdb)\\mssqllocaldb;Database=CuratedTests;Trusted_Connection=True;"
+                        ? "Host=localhost;Port=5432;Database=curated_tests;Username=postgres;Password=postgres"
                         : throw new InvalidOperationException("ConnectionStrings:DefaultConnection is not configured."));
+var postgresConnection = PostgresConnectionHelper.Normalize(rawConnection);
 
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlServer(sqlConnection, sql =>
-        sql.EnableRetryOnFailure(
+    options.UseNpgsql(postgresConnection, npgsql =>
+        npgsql.EnableRetryOnFailure(
             maxRetryCount: 5,
             maxRetryDelay: TimeSpan.FromSeconds(15),
-            errorNumbersToAdd: null))
+            errorCodesToAdd: null))
         .ConfigureWarnings(w => w.Ignore(RelationalEventId.PendingModelChangesWarning)));
 
 builder.Services.AddIdentity<AppUser, IdentityRole>()
@@ -229,19 +230,19 @@ builder.Services.AddScoped<IIdempotencyStore, RedisIdempotencyStore>();
 builder.Services.AddScoped<IPaymentIntentGateway, StripePaymentIntentGateway>();
 
 builder.Services.AddHealthChecks()
-    .AddCheck<SqlServerHealthCheck>("sqlserver")
+    .AddCheck<PostgresHealthCheck>("postgres")
     .AddCheck<RedisHealthCheck>("redis");
 
 var useInMemoryHangfire = isTesting || builder.Configuration.GetValue<bool>("Hangfire:UseInMemory", false);
-var canUseSqlServer = !isTesting && (!builder.Environment.IsDevelopment() || CanConnectToSqlServer(sqlConnection));
+var canUseDatabase = !isTesting && (!builder.Environment.IsDevelopment() || CanConnectToPostgres(postgresConnection));
 builder.Services.AddHangfire(config =>
 {
     config.SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
           .UseSimpleAssemblyNameTypeSerializer()
           .UseRecommendedSerializerSettings();
 
-    if (!useInMemoryHangfire && canUseSqlServer)
-        config.UseSqlServerStorage(sqlConnection);
+    if (!useInMemoryHangfire && canUseDatabase)
+        config.UsePostgreSqlStorage(opts => opts.UseNpgsqlConnection(postgresConnection));
     else
         config.UseInMemoryStorage();
 });
@@ -291,7 +292,7 @@ builder.Services.AddEndpoints(typeof(Program).Assembly);
 
 var app = builder.Build();
 
-if (useInMemoryHangfire || !canUseSqlServer)
+if (useInMemoryHangfire || !canUseDatabase)
 {
     app.Logger.LogInformation("Hangfire is running with InMemoryStorage.");
 }
@@ -363,6 +364,10 @@ app.UseHangfireDashboard("/hangfire", new DashboardOptions
         : [new AdminDashboardAuthorizationFilter()]
 });
 
+app.MapGet("/ping", () => Results.Ok(new { status = "ok", utc = DateTime.UtcNow }))
+    .DisableRateLimiting()
+    .ExcludeFromDescription();
+
 app.MapHealthChecks("/health", new HealthCheckOptions
 {
     ResponseWriter = async (context, report) =>
@@ -394,6 +399,28 @@ app.Use(async (context, next) =>
 app.MapEndpoints();
 app.MapHub<ChatHub>("/hubs/chat");
 
+if (canUseDatabase)
+{
+    using (var scope = app.Services.CreateScope())
+    {
+        try
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            db.Database.SetCommandTimeout(TimeSpan.FromSeconds(120));
+            await db.Database.MigrateAsync();
+        }
+        catch (Exception ex)
+        {
+            app.Logger.LogCritical(ex, "Automatic EF Core migration failed at startup.");
+            if (!app.Environment.IsDevelopment())
+                throw;
+        }
+    }
+
+    await RoleSeeder.SeedAsync(app.Services);
+    await CatalogSeeder.SeedAsync(app.Services);
+}
+
 if (!isTesting)
 {
     using (var scope = app.Services.CreateScope())
@@ -419,36 +446,14 @@ if (!isTesting)
     }
 }
 
-if (canUseSqlServer)
-{
-    using (var scope = app.Services.CreateScope())
-    {
-        try
-        {
-            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            db.Database.SetCommandTimeout(TimeSpan.FromSeconds(120));
-            await db.Database.MigrateAsync();
-        }
-        catch (Exception ex)
-        {
-            app.Logger.LogCritical(ex, "Automatic EF Core migration failed at startup.");
-            if (!app.Environment.IsDevelopment())
-                throw;
-        }
-    }
-
-    await RoleSeeder.SeedAsync(app.Services);
-    await CatalogSeeder.SeedAsync(app.Services);
-}
-
 app.Run();
 
-static bool CanConnectToSqlServer(string connString)
+static bool CanConnectToPostgres(string connString)
 {
     try
     {
-        var csb = new SqlConnectionStringBuilder(connString) { ConnectTimeout = 3 };
-        using var conn = new SqlConnection(csb.ConnectionString);
+        var csb = new NpgsqlConnectionStringBuilder(connString) { Timeout = 3 };
+        using var conn = new NpgsqlConnection(csb.ConnectionString);
         conn.Open();
         return true;
     }

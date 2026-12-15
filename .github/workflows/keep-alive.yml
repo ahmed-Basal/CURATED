@@ -1,0 +1,22 @@
+name: Keep Azure API Awake
+
+on:
+  schedule:
+    # Ping lightweight /ping endpoint every 10 minutes (does not touch DB or Redis)
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    name: Keep-Alive Ping
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Azure API (/ping)
+        run: |
+          status=$(curl -sS -o /tmp/api-ping.txt -w "%{http_code}" --max-time 30 "https://curated-egypt-api.azurewebsites.net/ping" || echo "000")
+          echo "API /ping -> HTTP $status ($(cat /tmp/api-ping.txt 2>/dev/null || true))"
+
+      - name: Ping Azure Web (/api/ping)
+        run: |
+          status=$(curl -sS -o /tmp/web-ping.txt -w "%{http_code}" --max-time 30 "https://curated-egypt-web.azurewebsites.net/api/ping" || echo "000")
+          echo "Web /api/ping -> HTTP $status ($(cat /tmp/web-ping.txt 2>/dev/null || true))"

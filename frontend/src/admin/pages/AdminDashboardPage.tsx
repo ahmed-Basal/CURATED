@@ -99,16 +99,17 @@ export function AdminDashboardPage() {
     enabled: isAdmin,
   });
 
-  const { data: adminUsers = [] } = useQuery({
+  const { data: adminUsersData } = useQuery({
     queryKey: ["admin", "users"],
     queryFn: adminUsersApi.list,
-    enabled: isAdmin,
+    enabled: isAdmin && tab === "users",
   });
+  const adminUsers = adminUsersData ?? [];
 
   const { data: conversations = [], refetch: refetchConversations } = useQuery({
     queryKey: ["chat", "conversations"],
     queryFn: chatApi.conversations,
-    enabled: isAdmin,
+    enabled: isAdmin && tab === "chat",
   });
 
   const selectedTargetChatId = activeConversationId ?? conversations[0]?.userId ?? null;
@@ -140,7 +141,7 @@ export function AdminDashboardPage() {
     sendMessage: sendSignalRMessage,
     markAsRead,
   } = useChatHub({
-    enabled: isAdmin,
+    enabled: isAdmin && tab === "chat",
     onMessage: handleIncomingChat,
   });
 
@@ -351,7 +352,7 @@ export function AdminDashboardPage() {
                   [
                     { key: "products", label: "Products" },
                     { key: "categories", label: "Categories" },
-                    { key: "users", label: `Users (${adminUsers.length})` },
+                    { key: "users", label: adminUsersData ? `Users (${adminUsers.length})` : "Users" },
                     {
                       key: "chat",
                       label: totalUnreadChat > 0 ? `Live Chat (${totalUnreadChat})` : "Live Chat",
@@ -392,7 +393,7 @@ export function AdminDashboardPage() {
                 <div className="rounded-2xl border border-[#EAEAE6] bg-white p-4">
                   <p className="text-[11px] font-medium text-[#71717A]">Registered Users</p>
                   <p className="tabular-price mt-1 text-2xl font-semibold text-[#1A1C1E]">
-                    {adminUsers.length}
+                    {adminUsersData ? adminUsers.length : "—"}
                   </p>
                 </div>
                 <div className="rounded-2xl border border-[#EAEAE6] bg-white p-4">
@@ -401,7 +402,7 @@ export function AdminDashboardPage() {
                     <MessageCircle
                       className={`h-4 w-4 ${chatConnected ? "text-[#16A34A]" : "text-amber-500"}`}
                     />
-                    {chatConnected ? "Hub Connected" : "Connecting"}
+                    {chatConnected ? "Hub Connected" : tab === "chat" ? "Connecting" : "Standby"}
                   </p>
                 </div>
                 <div className="rounded-2xl border border-[#EAEAE6] bg-white p-4">

@@ -35,9 +35,9 @@ public sealed class OutboxMessageConfiguration : IEntityTypeConfiguration<Outbox
         builder.Property(x => x.LastError).HasMaxLength(1000);
 
         builder.HasIndex(x => new { x.NextRetryAtUtc, x.OccurredAtUtc })
-            .HasFilter("[ProcessedAtUtc] IS NULL AND [DeadLetteredAtUtc] IS NULL");
+            .HasFilter("\"ProcessedAtUtc\" IS NULL AND \"DeadLetteredAtUtc\" IS NULL");
 
         builder.HasIndex(x => x.DeadLetteredAtUtc)
-            .HasFilter("[DeadLetteredAtUtc] IS NOT NULL");
+            .HasFilter("\"DeadLetteredAtUtc\" IS NOT NULL");
     }
 }

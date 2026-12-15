@@ -41,9 +41,9 @@ export function LoginPage() {
   const mutation = useMutation({
     mutationFn: accountApi.login,
     onSuccess: async () => {
+      void queryClient.invalidateQueries({ queryKey: ["basket"] });
+      void queryClient.invalidateQueries({ queryKey: ["favorites"] });
       await queryClient.invalidateQueries({ queryKey: ["account", "me"] });
-      await queryClient.invalidateQueries({ queryKey: ["basket"] });
-      await queryClient.invalidateQueries({ queryKey: ["favorites"] });
       router.push(nextUrl.startsWith("/") ? nextUrl : "/");
     },
     onError: (err) => {

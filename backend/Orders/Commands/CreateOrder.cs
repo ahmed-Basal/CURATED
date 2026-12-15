@@ -204,6 +204,7 @@ public static class CreateOrder
         {
             var message = ex.InnerException?.Message ?? ex.Message;
             return message.Contains("PaymentIntentId", StringComparison.OrdinalIgnoreCase)
+                || message.Contains("23505", StringComparison.Ordinal)
                 || message.Contains("2601", StringComparison.Ordinal)
                 || message.Contains("2627", StringComparison.Ordinal);
         }

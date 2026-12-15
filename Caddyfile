@@ -1,6 +1,6 @@
 {$DOMAIN} {
     encode gzip
-    @backend path /hubs/* /api/v1/emails/stream* /api/v1/checkout/webhook /health /hangfire*
+    @backend path /hubs/* /api/v1/emails/stream* /api/v1/checkout/webhook /health /ping /hangfire*
     reverse_proxy @backend api:8080
     reverse_proxy web:3000
 }

@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Testcontainers.MsSql;
+using Testcontainers.PostgreSql;
 using Testcontainers.Redis;
 
 namespace backend.Tests.Infrastructure;
@@ -20,7 +20,10 @@ public sealed class SqlServerRedisCollection : ICollectionFixture<SqlServerRedis
 
 public sealed class SqlServerRedisApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    private readonly MsSqlContainer _msSqlContainer = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest")
+    private readonly PostgreSqlContainer _postgresContainer = new PostgreSqlBuilder("postgres:17-alpine")
+        .WithDatabase("curated_tests")
+        .WithUsername("postgres")
+        .WithPassword("postgres")
         .Build();
 
     private readonly RedisContainer _redisContainer = new RedisBuilder("redis:7-alpine")
@@ -41,7 +44,7 @@ public sealed class SqlServerRedisApiFactory : WebApplicationFactory<Program>, I
         builder.UseEnvironment("Testing");
         builder.UseWebRoot(TempWebRoot);
 
-        builder.UseSetting("ConnectionStrings:DefaultConnection", _msSqlContainer.GetConnectionString());
+        builder.UseSetting("ConnectionStrings:DefaultConnection", _postgresContainer.GetConnectionString());
         builder.UseSetting("ConnectionStrings:Redis", _redisContainer.GetConnectionString());
         builder.UseSetting("Token:Secret", CuratedApiFactory.TestJwtSecret);
         builder.UseSetting("Token:Issuer", CuratedApiFactory.TestIssuer);
@@ -59,8 +62,8 @@ public sealed class SqlServerRedisApiFactory : WebApplicationFactory<Program>, I
             services.RemoveAll<AppDbContext>();
 
             services.AddDbContext<AppDbContext>(options =>
-                options.UseSqlServer(_msSqlContainer.GetConnectionString(), sql =>
-                    sql.EnableRetryOnFailure(maxRetryCount: 5, maxRetryDelay: TimeSpan.FromSeconds(10), errorNumbersToAdd: null)));
+                options.UseNpgsql(_postgresContainer.GetConnectionString(), npgsql =>
+                    npgsql.EnableRetryOnFailure(maxRetryCount: 5, maxRetryDelay: TimeSpan.FromSeconds(10), errorCodesToAdd: null)));
 
             services.RemoveAll<IPaymentIntentGateway>();
             services.AddSingleton<IPaymentIntentGateway>(PaymentGateway);
@@ -72,7 +75,7 @@ public sealed class SqlServerRedisApiFactory : WebApplicationFactory<Program>, I
 
     public async Task InitializeAsync()
     {
-        await Task.WhenAll(_msSqlContainer.StartAsync(), _redisContainer.StartAsync());
+        await Task.WhenAll(_postgresContainer.StartAsync(), _redisContainer.StartAsync());
 
         using var scope = Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -127,7 +130,7 @@ public sealed class SqlServerRedisApiFactory : WebApplicationFactory<Program>, I
     public new async Task DisposeAsync()
     {
         await base.DisposeAsync();
-        await Task.WhenAll(_msSqlContainer.DisposeAsync().AsTask(), _redisContainer.DisposeAsync().AsTask());
+        await Task.WhenAll(_postgresContainer.DisposeAsync().AsTask(), _redisContainer.DisposeAsync().AsTask());
         try
         {
             if (Directory.Exists(TempWebRoot))

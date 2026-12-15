@@ -33,5 +33,18 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
+
+        if (Database.IsNpgsql())
+        {
+            modelBuilder.Entity<Product>()
+                .Property(x => x.Version)
+                .IsRowVersion();
+        }
+        else
+        {
+            modelBuilder.Entity<Product>()
+                .Property(x => x.Version)
+                .IsConcurrencyToken();
+        }
     }
 }

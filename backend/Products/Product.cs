@@ -21,8 +21,8 @@ public sealed class Product
     public string? CouponCode { get; set; }
     public decimal CouponDiscountPercent { get; set; }
 
-    // Mapped to SQL Server rowversion for optimistic concurrency
-    public byte[]? Version { get; set; }
+    // Mapped to PostgreSQL xmin system column for optimistic concurrency
+    public uint Version { get; set; }
 
     public int CategoryId { get; set; }
     public Category Category { get; set; } = null!;
@@ -44,7 +44,6 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.Property(x => x.NewPrice).HasPrecision(18, 2);
         builder.Property(x => x.CouponCode).HasMaxLength(50);
         builder.Property(x => x.CouponDiscountPercent).HasPrecision(5, 2);
-        builder.Property(x => x.Version).IsRowVersion();
 
         builder.HasIndex(x => new { x.CategoryId, x.NewPrice });
         builder.HasIndex(x => x.Brand);

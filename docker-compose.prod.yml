@@ -16,21 +16,20 @@ services:
       - api
     restart: unless-stopped
 
-  sqlserver:
-    image: mcr.microsoft.com/mssql/server:2022-latest
-    container_name: shopping-sqlserver
+  postgres:
+    image: postgres:17-alpine
+    container_name: shopping-postgres
     environment:
-      ACCEPT_EULA: "Y"
-      MSSQL_PID: Express
-      SA_PASSWORD: ${MSSQL_SA_PASSWORD}
+      POSTGRES_DB: curateddb
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     volumes:
-      - sqlserver_data:/var/opt/mssql
+      - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$SA_PASSWORD\" -C -Q \"SELECT 1\" || exit 1"]
-      interval: 10s
+      test: ["CMD-SHELL", "pg_isready -U postgres -d curateddb"]
+      interval: 5s
       timeout: 5s
       retries: 15
-      start_period: 20s
     restart: unless-stopped
 
   redis:
@@ -51,20 +50,20 @@ services:
       dockerfile: backend/Dockerfile
     container_name: shopping-api
     depends_on:
-      sqlserver:
+      postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_URLS: http://+:8080
-      ConnectionStrings__DefaultConnection: Server=sqlserver,1433;Database=curateddb;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True;Encrypt=True
+      ConnectionStrings__DefaultConnection: Host=postgres;Port=5432;Database=curateddb;Username=postgres;Password=${POSTGRES_PASSWORD}
       ConnectionStrings__Redis: redis:6379
       Token__Secret: ${JWT_SECRET}
       Token__Issuer: https://${DOMAIN}
       Token__Audience: https://${DOMAIN}
       Cors__AllowedOrigins__0: https://${DOMAIN}
-      ForwardedHeaders__TrustAllProxies: "false"
+      ForwardedHeaders__TrustAllProxies: "true"
       Hangfire__UseInMemory: ${HANGFIRE_USE_IN_MEMORY:-false}
       EmailSetting__BaseUrl: https://${DOMAIN}
       EmailSetting__Host: ${SMTP_HOST:-smtp.gmail.com}
@@ -97,7 +96,7 @@ services:
     restart: unless-stopped
 
 volumes:
-  sqlserver_data:
+  postgres_data:
   redis_data:
   api_uploads:
   caddy_data:

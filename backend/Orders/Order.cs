@@ -71,13 +71,13 @@ public sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
 
         builder.HasIndex(o => o.PaymentIntentId)
             .IsUnique()
-            .HasFilter("[PaymentIntentId] IS NOT NULL");
+            .HasFilter("\"PaymentIntentId\" IS NOT NULL");
 
         builder.HasIndex(o => new { o.UserId, o.OrderDate })
             .IsDescending(false, true);
 
         builder.HasIndex(o => new { o.Status, o.OrderDate })
-            .HasFilter("[Status] = 'Pending'");
+            .HasFilter("\"Status\" = 'Pending'");
 
         builder.OwnsOne(o => o.ShippingAddress, sa =>
         {

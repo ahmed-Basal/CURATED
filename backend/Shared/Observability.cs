@@ -86,7 +86,9 @@ public static class ObservabilityExtensions
                     .AddAspNetCoreInstrumentation(options =>
                     {
                         options.RecordException = true;
-                        options.Filter = ctx => !ctx.Request.Path.StartsWithSegments("/health");
+                        options.Filter = ctx =>
+                            !ctx.Request.Path.StartsWithSegments("/health") &&
+                            !ctx.Request.Path.StartsWithSegments("/ping");
                     })
                     .AddHttpClientInstrumentation()
                     .AddEntityFrameworkCoreInstrumentation();
