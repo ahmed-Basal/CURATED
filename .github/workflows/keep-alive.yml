@@ -1,9 +1,11 @@
-name: Keep Azure API Awake
+name: Keep Cloud Stack Awake
 
 on:
   schedule:
-    # Ping lightweight /ping endpoint every 10 minutes (does not touch DB or Redis)
+    # Every 10 minutes: lightweight /ping keeps Azure App Service F1 awake (~0 CPU, no DB hit)
     - cron: "*/10 * * * *"
+    # Once daily at 06:00 UTC: /health keeps Supabase Free Tier active (prevents 7-day auto-pause)
+    - cron: "0 6 * * *"
   workflow_dispatch:
 
 jobs:
@@ -16,7 +18,13 @@ jobs:
           status=$(curl -sS -o /tmp/api-ping.txt -w "%{http_code}" --max-time 30 "https://curated-egypt-api.azurewebsites.net/ping" || echo "000")
           echo "API /ping -> HTTP $status ($(cat /tmp/api-ping.txt 2>/dev/null || true))"
 
-      - name: Ping Azure Web (/api/ping)
+      - name: Ping Vercel Storefront (/api/ping)
         run: |
-          status=$(curl -sS -o /tmp/web-ping.txt -w "%{http_code}" --max-time 30 "https://curated-egypt-web.azurewebsites.net/api/ping" || echo "000")
-          echo "Web /api/ping -> HTTP $status ($(cat /tmp/web-ping.txt 2>/dev/null || true))"
+          status=$(curl -sS -o /tmp/web-ping.txt -w "%{http_code}" --max-time 30 "https://curated-fashion-web.vercel.app/api/ping" || echo "000")
+          echo "Vercel /api/ping -> HTTP $status ($(cat /tmp/web-ping.txt 2>/dev/null || true))"
+
+      - name: Daily Supabase & Redis Health Check (/health)
+        if: github.event.schedule == '0 6 * * *' || github.event_name == 'workflow_dispatch'
+        run: |
+          status=$(curl -sS -o /tmp/api-health.txt -w "%{http_code}" --max-time 30 "https://curated-egypt-api.azurewebsites.net/health" || echo "000")
+          echo "API /health -> HTTP $status ($(cat /tmp/api-health.txt 2>/dev/null || true))"
